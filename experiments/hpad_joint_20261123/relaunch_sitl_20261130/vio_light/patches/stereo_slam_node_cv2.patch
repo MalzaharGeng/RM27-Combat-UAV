@@ -1,0 +1,11 @@
+--- a/stereo_slam_node.cpp
++++ b/stereo_slam_node.cpp
+@@ -400,5 +400,8 @@
+ int main(int argc, char ** argv)
+ {
++  // Bound OpenCV's internal pool before any ROS or SLAM worker starts.
++  cv::setNumThreads(2);
++  std::fprintf(stderr, "[RM27] OpenCV threads=%d\n", cv::getNumThreads());
+   rclcpp::init(argc, argv);
+   auto node = std::make_shared<StereoSlamNode>();
+   rclcpp::spin(node);

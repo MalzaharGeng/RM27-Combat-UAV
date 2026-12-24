@@ -1,0 +1,19 @@
+{
+  "pre_handoff": {
+    "n": 494,
+    "span_s": 16.292,
+    "effective_source_hz": 30.30489304155397
+  },
+  "request_sim_s": 31.992,
+  "candidate_switch_logged": true,
+  "outbound_accepted": {
+    "n": 168,
+    "span_s": 33.54,
+    "effective_source_hz": 5.000598874116661
+  },
+  "post_handoff_node_counters": {
+    "points": 80,
+    "wall_hz": 3.1729947751148297,
+    "processed_pairs": 752
+  }
+}

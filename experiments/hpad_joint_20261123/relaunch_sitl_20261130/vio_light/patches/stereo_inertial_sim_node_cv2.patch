@@ -1,0 +1,11 @@
+--- a/stereo_inertial_sim_node.cpp
++++ b/stereo_inertial_sim_node.cpp
+@@ -1559,5 +1559,8 @@
+ int main(int argc, char ** argv)
+ {
++  // Bound OpenCV's internal pool before any ROS or SLAM worker starts.
++  cv::setNumThreads(2);
++  std::fprintf(stderr, "[RM27] OpenCV threads=%d\n", cv::getNumThreads());
+   rclcpp::init(argc, argv);
+   try {
+     auto node = std::make_shared<StereoInertialSim>();

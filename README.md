@@ -49,11 +49,15 @@
 
 ## VIO 减负与本机调试
 
-a09/b04 是 f04 组合航线的可选配置。关闭 Viewer 的 a09 在本机 SITL 的去程、掉头和返航中，VIO 平均 CPU 降 **16.9%**，常驻内存中位数从 **1,213 降至 900 MiB**，PX4 水平视觉融合从 **18.64 升至 19.80 Hz**。默认验收配置仍为 a07/b04。
+**当前 f04 组合航线基线：[v2.4.0](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md)**。主 VIO 和辅助双目分别使用 2 个 OpenCV 线程，接管后辅助双目 5 Hz，主 VIO 不限频。四轮通过样本中，从位置接管到掉头前，应用侧 CPU 平均值从 9.79 降至 4.63 个 WSL 逻辑核当量（−52.7%）。[逐轮数据与验收记录](docs/verification/f04_20261224_cv2/README.md) · [版本台账](docs/VERSIONS.md)
+
+### 历史对照
+
+a09/b04 是 f04 组合航线的可选配置。关闭 Viewer 的 a09 在本机 SITL 的去程、掉头和返航中，VIO 平均 CPU 降 **16.9%**，常驻内存中位数从 **1,213 降至 900 MiB**，PX4 水平视觉融合从 **18.64 升至 19.80 Hz**。这组历史对照沿用 a07/b04 作为参照。
 
 [准备 a09、无头／Viewer 启动、终端位置与阶段监视](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [负载统计与通过／失败轮次](docs/verification/f04_20261216_vio_light/README.md)
 
-**v2.3.0 可选基线：** PX4 确认位置接管后，辅助双目从全速降到 **5 Hz**，主 VIO 不限频。接管至任务结束，整套 SITL 平均 CPU 从 **14.16 降至 10.91 个电脑逻辑核当量（−23%）**，候选与全速对照均完成整轮。见[构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#v230-接管后辅助双目-5-hz)、[验收证据](docs/verification/f04_20261219_bootstrap5/README.md)与[历史版本台账](docs/VERSIONS.md)。
+**v2.3.0：** PX4 确认位置接管后，辅助双目从全速降到 **5 Hz**，主 VIO 不限频。接管至任务结束，整套 SITL 平均 CPU 从 **14.16 降至 10.91 个电脑逻辑核当量（−23%）**，候选与全速对照均完成整轮。见[构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#v230-接管后辅助双目-5-hz)、[验收证据](docs/verification/f04_20261219_bootstrap5/README.md)与[历史版本台账](docs/VERSIONS.md)。
 
 ## 离线测试与回放
 
@@ -65,7 +69,7 @@ python3 -B -m unittest discover -s tests
 (cd experiments/hpad_joint_20261123/relaunch_sitl_20261130 && python3 -B -m unittest)
 ~~~
 
-f04 测试随仓库提供路线、相机图像和测距样本。加载完整仿真环境可执行全部 138 项；离线环境会跳过三项依赖 ROS/PX4/Gazebo 消息的测试。单程测试中依赖本机历史构建或素材的用例也会标记为跳过。
+f04 测试随仓库提供路线、相机图像和测距样本。加载完整仿真环境可执行全部 142 项；离线环境会跳过三项依赖 ROS/PX4/Gazebo 消息的测试。单程测试中依赖本机历史构建或素材的用例也会标记为跳过。
 
 ## 单程 SITL 复现
 

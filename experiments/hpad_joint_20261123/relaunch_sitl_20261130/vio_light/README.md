@@ -1,6 +1,6 @@
 # f04：a09 VIO 减负与本机调试
 
-a09 是组合航线的可选 SITL 配置，继续使用 ORB-SLAM3 b04、1000 个 ORB 特征和原双目分辨率。默认验收配置仍是 a07/b04。
+当前组合航线基线 v2.4.0 采用 a09/b04、1000 个 ORB 特征和原双目分辨率。保留旧版安装选项。
 
 | 改动 | 行为 |
 | --- | --- |
@@ -13,18 +13,24 @@ a09 是组合航线的可选 SITL 配置，继续使用 ORB-SLAM3 b04、1000 个
 
 ## 准备独立运行目录
 
-在具备 [f04 冻结环境](../stage2/REPRODUCE.md)的 WSL Ubuntu 26.04 中运行。需要已构建的 a07 和 b04、用于重建 a07 的 Ninja 节点构建目录，以及同版 ORB-SLAM3 源码和 OpenCV。安装器校验旧构建清单和两份补丁的源码哈希，生成新的旁路目录。仓库保存补丁和脚本，本机生成二进制和场景素材按 f04 手册准备。
+在具备 [f04 冻结环境](../stage2/REPRODUCE.md)的 WSL Ubuntu 26.04 中运行。需要已构建的 a07 和 b04、用于重建 a07 的 Ninja 节点构建目录，以及同版 ORB-SLAM3 源码和 OpenCV。安装器校验旧构建清单和补丁输入的源码哈希，生成新的旁路目录。仓库保存补丁和脚本，本机生成二进制和场景素材按 f04 手册准备。
 
 在 **GitHub 同步工作树的仓库根目录**执行：
 
 ~~~bash
 TOOLS="$PWD/experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light"
 F04="$HOME/drone_sim/experiments/hpad_joint_20261123"
-RUN="$F04/relaunch_sitl_vio_light"
-python3 -B "$TOOLS/install.py" "$F04/relaunch_sitl_20261130" "$RUN"
+RUN="$F04/relaunch_sitl_v240"
+python3 -B "$TOOLS/install.py" "$F04/relaunch_sitl_20261130" "$RUN" --release-v2-4-0
 ~~~
 
 这些变量用于下面的命令。已存在的运行目录可直接复用；重新构建时选一个新的同级目录名。
+
+## v2.4.0：视觉线程优化
+
+上述安装命令在原有 a09 和接管后 5 Hz 补丁的基础上，为主 VIO 和辅助双目各设置 `cv::setNumThreads(2)`。只约束节点内部的 OpenCV 并行度，不是把整个进程绑定到两个核心。启动后可在 vio.log 和 stereo.log 查看 `[RM27] OpenCV threads=2`。继续使用同一份 PX4 参数快照、组合航线、同图复飞、Tag、ToF 和保护。主 VIO 不限频。无头及 Viewer 运行见下文。
+
+[通过样本、负载与计时](../../../../docs/verification/f04_20261224_cv2/README.md)。无版本参数时仍构建原始 a09 全速辅助双目配置。要复现 v2.3.0 才执行下一节。
 
 ## v2.3.0：接管后辅助双目 5 Hz
 
@@ -56,10 +62,12 @@ RM27_VIO_DEBUG_VIEWER=1 bash "$TOOLS/run_debug.sh" "$RUN" viewer_local01
 
 ## 终端监视器
 
-另开一个 WSL 终端，设置同样的 TOOLS、RUN 变量，再用相同的运行号：
+另开一个 WSL 终端，设置同样的 TOOLS、RUN 变量。省略运行号时等待当前或下一轮；也可指定运行号查看历史结果：
 
 ~~~bash
-python3 -B "$TOOLS/watch_sitl.py" "$RUN" viewer_local01
+python3 -B "$TOOLS/watch_sitl.py" "$RUN"
+# 或只查看指定运行号的一次快照
+python3 -B "$TOOLS/watch_sitl.py" "$RUN" viewer_local01 --once
 ~~~
 
 默认每秒输出仿真时间、阶段、PX4 EKF 位置、控制器收到的 VIO EV 位置、速度、VIBA2、外部视觉位置／速度／高度融合和 Offboard 状态。位置为本地 NED（北、东、向下）。过期的状态会标记，结束时显示审计结果。加 --dry 看无动力轮，加 --interval 2 改为两秒刷新；Ctrl+C 只退出监视器。

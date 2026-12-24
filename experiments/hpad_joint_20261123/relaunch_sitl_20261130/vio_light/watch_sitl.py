@@ -115,17 +115,35 @@ def snapshot(timeline, feedback, now):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("runtime", type=Path, help="isolated a09 runtime directory")
-    p.add_argument("run_id", help="same lowercase ID as run_debug.sh")
+    p.add_argument("run_id", nargs="?", help="omit to follow the current or next run")
     p.add_argument("--dry", action="store_true", help="monitor the disarmed audit")
     p.add_argument("--interval", type=float, default=1.0, help="refresh seconds, minimum 0.5")
     p.add_argument("--once", action="store_true", help="read one snapshot and exit")
     args = p.parse_args()
-    if not re.fullmatch(r"[a-z0-9_]+", args.run_id):
+    if args.run_id is not None and not re.fullmatch(r"[a-z0-9_]+", args.run_id):
         p.error("run_id must match [a-z0-9_]+")
     if not math.isfinite(args.interval) or args.interval < 0.5:
         p.error("--interval must be at least 0.5 seconds")
     runtime = args.runtime.resolve()
-    run = runtime / "evidence" / f"direct_f04_continuous_{'dry' if args.dry else 'live'}_{args.run_id}"
+    prefix = f"direct_f04_continuous_{'dry' if args.dry else 'live'}_"
+    evidence = runtime / "evidence"
+    if args.run_id is not None:
+        run = evidence / (prefix + args.run_id)
+    else:
+        if not evidence.is_dir():
+            p.error(f"missing evidence directory: {evidence}")
+        print(f"等待当前或下一次仿真：{prefix}…", flush=True)
+        while True:
+            active = [d for d in evidence.glob(prefix + "*")
+                      if not d.is_symlink() and d.is_dir()
+                      and not any((d / name).exists() for name in
+                                  ("launcher_exit_status.txt", "flight_audit.json", "continuous_audit.json"))]
+            if active:
+                run = max(active, key=lambda d: d.stat().st_mtime_ns)
+                break
+            if args.once:
+                return
+            time.sleep(args.interval)
     timeline = LogTail(run / "timeline.jsonl", ("stage", "status", "control", "finish"))
     feedback = LogTail(run / "feedback.jsonl", ("local_position", "vision", "vio", "estimator_status_flags"))
     audit = run / ("flight_audit.json" if args.dry else "continuous_audit.json")

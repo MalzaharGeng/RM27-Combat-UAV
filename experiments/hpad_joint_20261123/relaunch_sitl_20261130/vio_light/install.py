@@ -34,12 +34,17 @@ def apply_patch(dest, diff):
     subprocess.run(["patch", "--batch", "--forward", "--fuzz=0",
                     str(dest), str(diff)], check=True)
 
-def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link):
+def apply_cv2(src, release):
+    if release == "v2.4.0":
+        apply_patch(src, PATCHES / (src.stem + "_cv2.patch"))
+
+def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release):
     """Build the auxiliary node with the native Gazebo adapter's dependencies."""
     target = BOOTSTRAP_NODE
     orig = fresh / "node_src/src" / (target + ".cpp")
     src = out / orig.name
     patch(a07 / orig.name, src, PATCHES / "bootstrap_node.patch", BOOTSTRAP_NODE_SHA)
+    apply_cv2(src, release)
     lines = subprocess.check_output(["ninja", "-C", str(ninja), "-t", "commands", target],
                                     text=True).splitlines()
     cmd = shlex.split(next(line for line in lines if line.endswith(" -c " + str(orig))))
@@ -63,7 +68,7 @@ def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link):
     subprocess.run(link, cwd=ninja, check=True)
     return src, obj
 
-def build(runtime, dest, orb, release_v2_3_0=False):
+def build(runtime, dest, orb, release=None):
     a07 = runtime / "build/direct_vio_a07"
     fresh = runtime.parent / "viewer_fresh_20261126"
     ninja = fresh / "node_build"
@@ -73,6 +78,7 @@ def build(runtime, dest, orb, release_v2_3_0=False):
     out.mkdir()
     src = out / orig.name
     patch(orig, src, PATCHES / "node.patch", NODE_SHA)
+    apply_cv2(src, release)
     lines = subprocess.check_output(["ninja", "-C", str(ninja), "-t", "commands", NODE],
                                     text=True).splitlines()
     cc = shlex.split(next(line for line in lines if line.endswith(" -c " + str(orig))))
@@ -104,8 +110,9 @@ def build(runtime, dest, orb, release_v2_3_0=False):
                     str(rec), "-o", str(library), *cv], check=True)
     stereo = out / BOOTSTRAP_NODE
     release_inputs = ()
-    if release_v2_3_0:
-        release_inputs = (*build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link),
+    if release:
+        release_inputs = (dest / ".rm27-sitl-version",
+                          *build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release),
                           *sorted((dest / "stage2/bootstrap_params").glob("*.bson")),
                           dest / "stage2/continuous_px4_frozen_start.sh",
                           dest / "stage2/continuous.py", dest / "stage2/continuous_sitl.sh")
@@ -139,7 +146,7 @@ def install_release_profile(runtime, dest):
     for file in (stage2 / "continuous_sitl.sh", px4_start):
         subprocess.run(["bash", "-n", str(file)], check=True)
 
-def install(runtime, dest, orb, release_v2_3_0=False):
+def install(runtime, dest, orb, release=None):
     if runtime.name != "relaunch_sitl_20261130" or dest.parent != runtime.parent:
         raise ValueError("RUNTIME must be the original relaunch_sitl_20261130; OUTPUT must be its sibling")
     if dest.exists() or dest.is_symlink():
@@ -163,7 +170,7 @@ def install(runtime, dest, orb, release_v2_3_0=False):
     for name in SHELL_FILES:
         patch(F04 / name, dest / name, PATCHES / (Path(name).stem + ".patch"))
         subprocess.run(["bash", "-n", str(dest / name)], check=True)
-    if release_v2_3_0:
+    if release:
         install_release_profile(runtime, dest)
     for folder in ("build", "evidence"):
         to = dest / folder
@@ -172,10 +179,10 @@ def install(runtime, dest, orb, release_v2_3_0=False):
             if folder == "build" and p.name == "direct_vio_a09":
                 continue
             (to / p.name).symlink_to(p.resolve(), target_is_directory=p.is_dir())
-    build(runtime, dest, orb, release_v2_3_0)
+    if release:
+        (dest / ".rm27-sitl-version").write_text(release + "\n")
+    build(runtime, dest, orb, release)
     (dest / ".rm27-vio-light").write_text("a09 / b04\n")
-    if release_v2_3_0:
-        (dest / ".rm27-sitl-version").write_text("v2.3.0\n")
     print(f"a09 ready: {dest}")
 
 def main():
@@ -183,12 +190,15 @@ def main():
     parser.add_argument("runtime", type=Path, help="frozen relaunch_sitl_20261130 runtime")
     parser.add_argument("output", type=Path, help="new sibling directory")
     parser.add_argument("--orb", type=Path, default=Path.home() / "ORB_SLAM3")
-    parser.add_argument("--release-v2-3-0", action="store_true",
-                        help="build the v2.3.0 auxiliary stereo and use its frozen SITL PX4 snapshot")
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument("--release-v2-3-0", dest="release", action="store_const", const="v2.3.0",
+                          help="use the 5 Hz auxiliary stereo profile and frozen SITL PX4 parameters")
+    versions.add_argument("--release-v2-4-0", dest="release", action="store_const", const="v2.4.0",
+                          help="use v2.3.0 with two OpenCV threads per vision node")
     a = parser.parse_args()
     try:
         install(a.runtime.resolve(strict=True), a.output.absolute(), a.orb.resolve(strict=True),
-                a.release_v2_3_0)
+                a.release)
     except (ValueError, OSError, subprocess.CalledProcessError) as e:
         parser.exit(1, f"install failed: {e}\n")
 

@@ -12,9 +12,10 @@
 | v2.1.0 | 2026-12-15 | 仍用 a07/b04，固定显式启用的组合航线和去返程计时 | GitHub e141e48；allroutes01 / allroutes03 |
 | v2.2.0 | 2026-12-16 | a09/b04 基础减负：拷贝、调度、可选 Viewer、录制和终端监视。辅助双目仍全速 | GitHub 922ea01；无头 violt02、有 Viewer 的 viewer02 整轮通过 |
 | **v2.3.0** | **2026-12-19** | **a09/b04 + 辅助双目在 PX4 确认位置接管后降至 5 Hz**；保留同图复飞、Tag、ToF 及原保护 | **bootstrap5_ab03：匹配无动力与有动力整轮 PASS**；[验收、负载和原始日志](verification/f04_20261219_bootstrap5/README.md) |
+| **v2.4.0** | **2026-12-24** | **a09/b04 主 VIO 和辅助双目各设 OpenCV 并行度 2**，沿用 v2.3.0 的接管后 5 Hz 和主路不限频 | [6B 验收与通过样本](verification/f04_20261224_cv2/README.md) |
 
 历史版本为回溯登记；原提交、标签和运行编号继续有效。单程 v1.0.0 的默认证据取 r03，padreference04 仍为单程候选。
 
-v2.3.0 的版本号固定整套配置；a09/b04 只标记组件构建，bootstrap5_ab03 是一次通过验收的运行。只复跑就更换运行号。确认固定且通过验收后，兼容修复升修订号，新增功能或性能配置升次版本，整套任务范围发生明显变化再升主版本。
+v2.4.0 标记整套性能配置；a09/b04 是组件构建号，v230_p0_1224_1637_6b 是本版通过验收的参考运行。只复跑就更换运行号。确认固定且通过验收后，兼容修复升修订号，新增功能或性能配置升次版本，整套任务范围发生明显变化再升主版本。
 
-[构建与运行 v2.3.0](../experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#v230-接管后辅助双目-5-hz)
+[构建与运行 v2.4.0](../experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [构建与运行 v2.3.0](../experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#v230-接管后辅助双目-5-hz)
