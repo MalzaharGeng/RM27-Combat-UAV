@@ -1,0 +1,25 @@
+--- a/continuous_tag.py
++++ b/continuous_tag.py
+@@ -22,4 +22,6 @@
+ from rclpy.qos import QoSProfile, ReliabilityPolicy
+ # Fixed observer adapted from the f04 Tag bootstrap and stereo observer.
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"build/direct_vio_a09"))
++from gray_client import front as front_gray
+ from acceptance import DOWN_TAG_MAX_REPROJECTION_PX
+ from continuous_down_hold import DownHold
+@@ -113,4 +115,8 @@
+                 return
+             self.next_sample[k]=bucket
++            # Keep the full source stamp through pairing. Conversion still happens
++            # only for selected images, outside the callback lock.
++            if k!="down":
++                b=(int(k=="right"),m.header.stamp.sec*1_000_000_000+m.header.stamp.nsec,b)
+             self.pending[k]=(t,time.monotonic_ns()//1000,b)
+ 
+@@ -160,5 +166,5 @@
+     def hit(self, b, down):
+         g=(np.frombuffer(b,np.uint8).reshape((800,1280)) if down else
+-           cv2.cvtColor(np.frombuffer(b,np.uint8).reshape((720,960,3)),cv2.COLOR_RGB2GRAY))
++           front_gray(*b))
+         ident=0 if down else 1
+         hit=next((x for x in self.det.detect(g) if x["id"]==ident and x["hamming"]==0),None)

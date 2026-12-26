@@ -49,7 +49,9 @@
 
 ## VIO 减负与本机调试
 
-**当前 f04 组合航线基线：[v2.4.0](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md)**。主 VIO 和辅助双目分别使用 2 个 OpenCV 线程，接管后辅助双目 5 Hz，主 VIO 不限频。四轮通过样本中，从位置接管到掉头前，应用侧 CPU 平均值从 9.79 降至 4.63 个 WSL 逻辑核当量（−52.7%）。[逐轮数据与验收记录](docs/verification/f04_20261224_cv2/README.md) · [版本台账](docs/VERSIONS.md)
+**当前 f04 组合航线基线：[v2.5.0](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md)**。前视灰度图共享、仿真惯性偏置修正和精降气压双路检查。沿用 OpenCV 2/2、接管后辅助双目 5 Hz、主 VIO 不限频。WSL 无头连续五轮，无动力和有动力均 5/5 通过，H 台水平误差均值 2.12 mm。位置接管至结束，应用侧平均 3.73 个 WSL 逻辑核当量，水平 EV 有效融合平均 21.05 Hz。仅适用于本版 SITL 场景。[五轮数据与审计](docs/verification/f04_20261226_v250/README.md) · [版本台账](docs/VERSIONS.md)
+
+**v2.4.0：** [视觉线程优化与对照](docs/verification/f04_20261224_cv2/README.md)。该版负载对照止于掉头前，统计时段不同，不能直接与 v2.5.0 整轮数值比较。
 
 ### 历史对照
 

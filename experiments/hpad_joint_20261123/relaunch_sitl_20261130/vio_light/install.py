@@ -7,6 +7,8 @@ import shlex
 import shutil
 import subprocess
 
+import release250
+
 HERE = Path(__file__).resolve().parent
 F04 = HERE.parent
 PATCHES = HERE / "patches"
@@ -34,17 +36,19 @@ def apply_patch(dest, diff):
     subprocess.run(["patch", "--batch", "--forward", "--fuzz=0",
                     str(dest), str(diff)], check=True)
 
-def apply_cv2(src, release):
-    if release == "v2.4.0":
+def apply_vision_profile(src, release):
+    if release in ("v2.4.0", "v2.5.0"):
         apply_patch(src, PATCHES / (src.stem + "_cv2.patch"))
+    if release == "v2.5.0":
+        release250.patch(src)
 
-def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release):
+def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release, extra):
     """Build the auxiliary node with the native Gazebo adapter's dependencies."""
     target = BOOTSTRAP_NODE
     orig = fresh / "node_src/src" / (target + ".cpp")
     src = out / orig.name
     patch(a07 / orig.name, src, PATCHES / "bootstrap_node.patch", BOOTSTRAP_NODE_SHA)
-    apply_cv2(src, release)
+    apply_vision_profile(src, release)
     lines = subprocess.check_output(["ninja", "-C", str(ninja), "-t", "commands", target],
                                     text=True).splitlines()
     cmd = shlex.split(next(line for line in lines if line.endswith(" -c " + str(orig))))
@@ -65,7 +69,7 @@ def build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release):
     link.extend(arg for arg in vio_link if "/opt/gz_" in arg and
                 (".so" in arg or arg.startswith("-Wl,-rpath")))
     link.extend(arg for arg in vio_link if "libprotobuf.so" in arg or "libabsl" in arg)
-    subprocess.run(link, cwd=ninja, check=True)
+    subprocess.run(link + extra, cwd=ninja, check=True)
     return src, obj
 
 def build(runtime, dest, orb, release=None):
@@ -76,9 +80,10 @@ def build(runtime, dest, orb, release=None):
     archive = orb / "build/liborbslam3_px4_core.a"
     out = dest / "build/direct_vio_a09"
     out.mkdir()
+    extra = release250.build_gray(out) if release == "v2.5.0" else []
     src = out / orig.name
     patch(orig, src, PATCHES / "node.patch", NODE_SHA)
-    apply_cv2(src, release)
+    apply_vision_profile(src, release)
     lines = subprocess.check_output(["ninja", "-C", str(ninja), "-t", "commands", NODE],
                                     text=True).splitlines()
     cc = shlex.split(next(line for line in lines if line.endswith(" -c " + str(orig))))
@@ -96,7 +101,7 @@ def build(runtime, dest, orb, release=None):
     link[link.index(next(x for x in link if x.endswith("/Px4Bridge.cc.o")))] = str(a07 / "Px4Bridge.cc.o")
     link[link.index(str(archive))] = str(a07 / "Px4Vio.o")
     link[link.index("-o") + 1] = str(out / NODE)
-    subprocess.run(link, cwd=ninja, check=True)
+    subprocess.run(link + extra, cwd=ninja, check=True)
 
     original = orb / "src/InputRecording.cc"
     rec = out / original.name
@@ -112,7 +117,7 @@ def build(runtime, dest, orb, release=None):
     release_inputs = ()
     if release:
         release_inputs = (dest / ".rm27-sitl-version",
-                          *build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release),
+                          *build_bootstrap_stereo(a07, fresh, out, ninja, vio_cc, vio_link, release, extra),
                           *sorted((dest / "stage2/bootstrap_params").glob("*.bson")),
                           dest / "stage2/continuous_px4_frozen_start.sh",
                           dest / "stage2/continuous.py", dest / "stage2/continuous_sitl.sh")
@@ -124,6 +129,13 @@ def build(runtime, dest, orb, release=None):
     snapshot.mkdir()
     shutil.copy2(__file__, snapshot / "install.py")
     shutil.copytree(PATCHES, snapshot / "patches")
+    if release == "v2.5.0":
+        shutil.copy2(release250.__file__, snapshot / "release250.py")
+        shutil.copytree(release250.ASSETS, snapshot / "v250")
+        release_inputs += (snapshot / "release250.py", *sorted((snapshot / "v250").iterdir()),
+                           *sorted(out.glob("gray_*")), out / "libgray_cache.so",
+                           *(dest / name for name in release250.PROFILE),
+                           dest / "build/orb_viba2_g980/orb_inputs.sha256")
     parts = (snapshot / "install.py", a07 / "inputs.sha256", orig, src, obj, out / NODE,
              a07 / "Px4Bridge.cc.o", a07 / "Px4Vio.o", stereo, native, flags_path,
              original, orb / "include/InputRecording.h", rec, library,
@@ -172,15 +184,22 @@ def install(runtime, dest, orb, release=None):
         subprocess.run(["bash", "-n", str(dest / name)], check=True)
     if release:
         install_release_profile(runtime, dest)
+    if release == "v2.5.0":
+        for name in release250.PROFILE:
+            release250.patch(dest / name)
+        subprocess.run(["bash", "-n", str(dest / "stage2/continuous_sitl.sh")], check=True)
     for folder in ("build", "evidence"):
         to = dest / folder
         to.mkdir()
         for p in (runtime / folder).iterdir():
-            if folder == "build" and p.name == "direct_vio_a09":
+            if folder == "build" and (p.name == "direct_vio_a09" or
+                                      (release == "v2.5.0" and p.name == "orb_viba2_g980")):
                 continue
             (to / p.name).symlink_to(p.resolve(), target_is_directory=p.is_dir())
     if release:
         (dest / ".rm27-sitl-version").write_text(release + "\n")
+    if release == "v2.5.0":
+        release250.build_orb(runtime, dest, orb)
     build(runtime, dest, orb, release)
     (dest / ".rm27-vio-light").write_text("a09 / b04\n")
     print(f"a09 ready: {dest}")
@@ -195,6 +214,8 @@ def main():
                           help="use the 5 Hz auxiliary stereo profile and frozen SITL PX4 parameters")
     versions.add_argument("--release-v2-4-0", dest="release", action="store_const", const="v2.4.0",
                           help="use v2.3.0 with two OpenCV threads per vision node")
+    versions.add_argument("--release-v2-5-0", dest="release", action="store_const", const="v2.5.0",
+                          help="use shared grayscale, SITL IMU calibration and dual pressure checks")
     a = parser.parse_args()
     try:
         install(a.runtime.resolve(strict=True), a.output.absolute(), a.orb.resolve(strict=True),

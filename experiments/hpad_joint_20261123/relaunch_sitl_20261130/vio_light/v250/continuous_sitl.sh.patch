@@ -1,0 +1,47 @@
+--- a/continuous_sitl.sh
++++ b/continuous_sitl.sh
+@@ -44,5 +44,5 @@
+ if [[ "${RM27_VIBA2_EXCITATION:-0}" == 1 ]]; then
+     [[ "${RM27_ORB_FRAME_BIAS:-0}" == 1 && "${RM27_TOF_AID:-0}" == 1 ]] || exit 2
+-    orb_ba_build="$here/build/orb_viba2_excitation_b04"
++    orb_ba_build="$here/build/orb_viba2_g980"
+     [[ "$(cat "$orb_ba_build/frame_bias_mode.txt")" == frame ]]
+ fi
+@@ -85,5 +85,5 @@
+     sha256sum "$here/stage2/continuous.py" "$here/stage2/continuous_bootstrap_yaw.py" \
+         "$here/stage2/continuous_px4_frozen_start.sh" "$here/stage2/bootstrap_params/"*.bson \
+-        "$here/stage2/continuous_route40_speed.py" \
++        "$here/stage2/continuous_route40_speed.py" "$here/stage2/continuous_flare_height.py" \
+         "$here/stage2/continuous_viba2_geometry.json" "$here/direct_vio_entry.sh" \
+         "$here/stage2/continuous_sitl.sh" "$here/stage2/continuous_launch.sh" \
+@@ -220,4 +220,13 @@
+     world="$d/tof_world.sdf"
+ fi
++# The private ORB build is calibrated for this simulation only.
++if [[ "$RM27_VIBA2_EXCITATION" == 1 ]]; then
++    python3 - "$world" <<'PYGRAV'
++import sys, xml.etree.ElementTree as ET
++gravity = ET.parse(sys.argv[1]).findtext("world/gravity", "")
++if tuple(map(float, gravity.split())) != (0., 0., -9.8):
++    raise SystemExit("SITL gravity does not match the 9.80 m/s² VIO build")
++PYGRAV
++fi
+ sha256sum "$world" > "$d/experimental_world.sha256"
+ python3 -B "$here/stage2/continuous_source_bundle.py" "$root" "$d/continuous_source.tar"
+@@ -277,6 +286,16 @@
+         wait "$i" 2>/dev/null || true
+     done
++    if [[ -n "${gray_dir:-}" && -f "$gray_dir/front.bin" ]]; then
++        python3 -B "$gray_tool" stats >"$d/gray_stats.json" || echo "gray stats unavailable" >&2
++        unlink "$gray_dir/front.bin"
++        rmdir "$gray_dir"
++    fi
+ }
+ trap finish EXIT
++gray_dir=$(mktemp -d /dev/shm/rm27-gray.XXXXXXXX)
++export RM27_GRAY_CACHE="$gray_dir/front.bin"
++export RM27_GRAY_LIB="$here/build/direct_vio_a09/libgray_cache.so"
++gray_tool="$here/build/direct_vio_a09/gray_client.py"
++python3 -B "$gray_tool" init
+ trap 'exit 130' INT TERM HUP
+ if [[ "${2:-observe}" =~ ^(bootstrap|gcs|attitude_check|candidate_check|short|outbound|stage1_check|stage1)$ ]]; then

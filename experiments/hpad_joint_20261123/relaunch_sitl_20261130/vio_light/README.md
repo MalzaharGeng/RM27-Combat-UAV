@@ -1,6 +1,6 @@
 # f04：a09 VIO 减负与本机调试
 
-当前组合航线基线 v2.4.0 采用 a09/b04、1000 个 ORB 特征和原双目分辨率。保留旧版安装选项。
+当前组合航线基线 v2.5.0 采用 a09/b04、1000 个 ORB 特征和原双目分辨率。保留旧版安装选项。
 
 | 改动 | 行为 |
 | --- | --- |
@@ -15,20 +15,30 @@
 
 在具备 [f04 冻结环境](../stage2/REPRODUCE.md)的 WSL Ubuntu 26.04 中运行。需要已构建的 a07 和 b04、用于重建 a07 的 Ninja 节点构建目录，以及同版 ORB-SLAM3 源码和 OpenCV。安装器校验旧构建清单和补丁输入的源码哈希，生成新的旁路目录。仓库保存补丁和脚本，本机生成二进制和场景素材按 f04 手册准备。
 
+v2.5.0 另需 libxxhash-dev（XXH3）、OpenCV 4 开发包、可写的 /dev/shm 及原 ORB CMake 构建目录（含 flags.make、link.txt 和未变的目标文件）。安装器从同级 tracking_handoff 和 viewer_forward_20261127 读取冻结输入，校验模型和源码，生成专用库。
+
 在 **GitHub 同步工作树的仓库根目录**执行：
 
 ~~~bash
 TOOLS="$PWD/experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light"
 F04="$HOME/drone_sim/experiments/hpad_joint_20261123"
-RUN="$F04/relaunch_sitl_v240"
-python3 -B "$TOOLS/install.py" "$F04/relaunch_sitl_20261130" "$RUN" --release-v2-4-0
+RUN="$F04/relaunch_sitl_v250"
+python3 -B "$TOOLS/install.py" "$F04/relaunch_sitl_20261130" "$RUN" --release-v2-5-0
 ~~~
 
 这些变量用于下面的命令。已存在的运行目录可直接复用；重新构建时选一个新的同级目录名。
 
+## v2.5.0：前视灰度共享、惯性偏置与精降检查
+
+- 主 VIO、辅助双目和前视 Tag 按左右目、原始曝光与图像内容指纹复用灰度图。缓存忙时自行转换，双目缓冲在最后一个使用者释放后回收。每轮查看 gray_stats.json。
+- 仅本 SITL 模型使用 9.80 m/s² 和 VIBA2 初始偏置软先验；修正加计与陀螺偏置先验的雅可比符号。成熟地图仍估计关键帧偏置。启动时检查世界重力，不能把这一校准直接用于实机。
+- 精降末段以慢路估计搭配快速气压变化检查。沿用 100 mm 高度与 25 mm 水平条件。保留原航线、同图复飞、接管后 5 Hz、Tag、两阶段 ToF 和保护。
+
+[连续五轮验收与负载](../../../../docs/verification/f04_20261226_v250/README.md)。当前版可直接跳到[无头与有界面](#无头与有界面)。
+
 ## v2.4.0：视觉线程优化
 
-上述安装命令在原有 a09 和接管后 5 Hz 补丁的基础上，为主 VIO 和辅助双目各设置 `cv::setNumThreads(2)`。只约束节点内部的 OpenCV 并行度，不是把整个进程绑定到两个核心。启动后可在 vio.log 和 stereo.log 查看 `[RM27] OpenCV threads=2`。继续使用同一份 PX4 参数快照、组合航线、同图复飞、Tag、ToF 和保护。主 VIO 不限频。无头及 Viewer 运行见下文。
+复现旧版时将上面 RUN 改为 "$F04/relaunch_sitl_v240"，安装参数改为 `--release-v2-4-0`。该版在原有 a09 和接管后 5 Hz 补丁的基础上，为主 VIO 和辅助双目各设置 `cv::setNumThreads(2)`。只约束节点内部的 OpenCV 并行度，不是把整个进程绑定到两个核心。启动后可在 vio.log 和 stereo.log 查看 `[RM27] OpenCV threads=2`。继续使用同一份 PX4 参数快照、组合航线、同图复飞、Tag、ToF 和保护。主 VIO 不限频。无头及 Viewer 运行见下文。
 
 [通过样本、负载与计时](../../../../docs/verification/f04_20261224_cv2/README.md)。无版本参数时仍构建原始 a09 全速辅助双目配置。要复现 v2.3.0 才执行下一节。
 

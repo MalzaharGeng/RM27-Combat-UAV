@@ -1,0 +1,34 @@
+--- a/stereo_slam_node.cpp
++++ b/stereo_slam_node.cpp
+@@ -1,2 +1,3 @@
++#include "gray_input.hpp"
+ #include <gz/transport/Node.hh>
+ #include <gz/msgs/image.pb.h>
+@@ -12,5 +13,5 @@
+ //
+ // 设计要点：
+-//  * 图像必须深拷贝，ORB_SLAM3 会持有引用；
++//  * 配对消息在 TrackStereo 返回前持有像素；
+ //  * 时间戳只在有效时才用于去重（gz 若给 0 时间戳，退化为节点时钟），
+ //    否则同一帧会被反复丢弃、表现成"完全没有输出"；
+@@ -53,5 +54,5 @@
+   cv::Mat wrapped(msg.height, msg.width, type,
+                   const_cast<unsigned char *>(msg.data.data()), msg.step);
+-  cv::Mat out = wrapped.clone();   // ORB_SLAM3 会持有，必须深拷贝
++  cv::Mat out = wrapped; // retained by l_msg/r_msg until TrackStereo returns
+   if (type == CV_8UC4) {
+     cv::cvtColor(out, out, cv::COLOR_BGRA2BGR);
+@@ -140,5 +141,5 @@
+         if (ns!=rate_exposure_ns_[i]) return;
+       }
+-      auto image=std::make_shared<sensor_msgs::msg::Image>();
++      auto image=rm27_gray::take(1);
+       image->header.stamp.sec=m.header().stamp().sec();
+       image->header.stamp.nanosec=m.header().stamp().nsec();
+@@ -147,5 +148,5 @@
+       else if (m.pixel_format_type()==gz::msgs::BGR_INT8) image->encoding="bgr8";
+       else return;
+-      image->data.assign(m.data().begin(),m.data().end());
++      rm27_gray::prepare(*image,1,left,m.data());
+       std::lock_guard<std::mutex> lock(native_mutex_);
+       auto &frames=left?native_left_:native_right_;

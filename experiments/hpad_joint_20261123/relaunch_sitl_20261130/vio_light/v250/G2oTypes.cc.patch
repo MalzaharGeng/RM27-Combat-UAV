@@ -1,0 +1,16 @@
+--- a/G2oTypes.cc
++++ b/G2oTypes.cc
+@@ -763,5 +763,5 @@
+ {
+     // Jacobian wrt bias
+-    _jacobianOplusXi.block<3,3>(0,0) = Eigen::Matrix3d::Identity();
++    _jacobianOplusXi.block<3,3>(0,0) = -Eigen::Matrix3d::Identity();
+ 
+ }
+@@ -770,5 +770,5 @@
+ {
+     // Jacobian wrt bias
+-    _jacobianOplusXi.block<3,3>(0,0) = Eigen::Matrix3d::Identity();
++    _jacobianOplusXi.block<3,3>(0,0) = -Eigen::Matrix3d::Identity();
+ 
+ }

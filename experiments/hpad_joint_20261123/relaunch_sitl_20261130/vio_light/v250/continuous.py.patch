@@ -1,0 +1,62 @@
+--- a/continuous.py
++++ b/continuous.py
+@@ -25,5 +25,5 @@
+ from continuous_window import GroundWindow
+ from continuous_tag_descent import DescentWatch
+-from continuous_flare_height import CheckoutSample, PadHeightAnchor, check_height, DISAGREEMENT_S
++from continuous_flare_height import CheckoutSample, PadHeightAnchor, check_height, DISAGREEMENT_S, recent_pressure, pressure_change_error, short_pressure
+ from continuous_contact_wait import ContactWait, SETTLED_DWELL_S
+ from continuous_profile import LANDING_ONLY, NESTED_TARGET
+@@ -474,11 +474,6 @@
+                     and c.flag_multicopter_position_control_enabled and not c.flag_control_termination_enabled)
+ 
+-    def pressure(self,sim):
+-        # As with the gyro, a packet may arrive before its matching
+-        # /clock tick. Validate the newest sample in the selected window.
+-        window=[(t,p) for t,p in self.pressures if 0<=sim-t/1e6<=.42]
+-        if len(window)>=10 and 0<=sim-window[-1][0]/1e6<=.15:
+-            return statistics.median(p for _,p in window)
+-        return None
++    def pressure(self,sim,*,checkout=False):
++        return recent_pressure(self.pressures,sim,checkout=checkout)
+ 
+     def location(self,p,shift=(0.,0.,0.)):
+@@ -597,4 +592,5 @@
+         height_anchor=flare_hold=flare_conflict_at=settle_ned=flare_xy=yaw_plan=None
+         checkout=deque(maxlen=80)
++        checkout_fast_pa=checkout_short_pa=None
+         board_tof,pad_tof=SurfaceAnchor(),SurfaceAnchor()
+         lift_tof_aid,pad_tof_aid=HeightAid(),HeightAid()
+@@ -876,5 +872,5 @@
+                 self.abort("actual_position_offboard_lost")
+                 continue
+-            height_raw=self.pressure(sim)
++            height_raw=self.pressure(sim,checkout=self.all_routes and self.phase=="TAG_DESCEND")
+             if self.phase=="SINGLE_TAG_STAGE":
+                 enu=self.location(p)
+@@ -1320,4 +1316,8 @@
+                             checkout.clear()
+                         checkout.append(CheckoutSample(tag.exposure_us,tag_enu_now[2]-PAD[2],height_raw,actual[:2],actual[2]))
++                        # Keep both readings tied to the same admitted exposure.
++                        if self.all_routes:
++                            checkout_fast_pa=self.pressure(sim)
++                            checkout_short_pa=short_pressure(self.pressures,sim)
+                     if len(checkout)>=6 and checkout[-1].exposure_us-checkout[0].exposure_us>=450_000:
+                         anchor=PadHeightAnchor.from_checkout(checkout)
+@@ -1325,9 +1325,15 @@
+                                       -(q.tag_up_m-anchor.pressure_anchor_up_m)) for q in checkout)
+                         window_xy=max(math.dist(q.xy_ned,actual[:2]) for q in checkout)
++                        change_error=0.
++                        if self.all_routes:
++                            change_error=max(pressure_change_error(checkout,reading)
++                                             for reading in (checkout_fast_pa,checkout_short_pa))
+                         if self.all_routes:
+                             self.record(self.feedback,"flare_checkout",decision="window",
++                                        fast_pressure_pa=checkout_fast_pa,short_pressure_pa=checkout_short_pa,
++                                        pressure_change_error_m=change_error,
+                                         pressure_tag_disagreement_m=agree,xy_scatter_m=window_xy,
+                                         count=len(checkout),exposure_us=tag.exposure_us)
+-                        if agree<=.10 and window_xy<=.025:
++                        if agree<=.10 and change_error<=.10 and window_xy<=.025:
+                             height_anchor=anchor
+                             flare_xy=flare_origin=xy

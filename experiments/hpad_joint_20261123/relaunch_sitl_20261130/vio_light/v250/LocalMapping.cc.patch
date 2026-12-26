@@ -1,0 +1,22 @@
+--- a/LocalMapping.cc
++++ b/LocalMapping.cc
+@@ -251,5 +251,5 @@
+                             if (mTinit>mVIBA2Time){
+                                 // VIBA1 already aligned gravity. Inspect actual keyframe
+-                                // rotations before allowing the unconstrained VIBA2 solve.
++                                // rotations before allowing the VIBA2 solve.
+                                 rm27_sitl::Viba2Excitation excitation;
+                                 auto* map=mpCurrentKeyFrame->GetMap();
+@@ -267,5 +267,11 @@
+                                 if(ratio>=rm27_sitl::Viba2Excitation::minimum_ratio) {
+                                     cout << "start VIBA 2 (mTinit="<<mTinit<<" s, threshold="<<mVIBA2Time<<" s)" << endl;
+-                                    if(InitializeIMU(0.f, 0.f, true)) {
++                                    // In this Gazebo model the gyro/accelerometer noise is zero-mean
++                                    // with no bias walk. Keep a soft common bias for the startup
++                                    // solve, using one second of nominal white-noise uncertainty.
++                                    // The mature graph continues to estimate per-keyframe biases.
++                                    constexpr float gyroStd = 5.5e-5f;
++                                    constexpr float accelStd = 4.0e-4f;
++                                    if(InitializeIMU(1.f/(gyroStd*gyroStd), 1.f/(accelStd*accelStd), true)) {
+                                         mpCurrentKeyFrame->GetMap()->SetIniertialBA2();
+                                         cout << "end VIBA 2" << endl;

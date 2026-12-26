@@ -1,0 +1,78 @@
+{
+  "stereo.log": [
+    {
+      "line": 57,
+      "marker": "New Map created with 496 points",
+      "phase_range": [
+        "startup",
+        "startup"
+      ]
+    },
+    {
+      "line": 270,
+      "marker": "1815.457250043] [rm27_bootstrap_stereo]: 未跟踪成功 state=RECENTLY_LOST (累计 1 帧)",
+      "phase_range": [
+        "RELAUNCH",
+        "RELAUNCH"
+      ]
+    },
+    {
+      "line": 296,
+      "marker": "New Map created with 486 points",
+      "phase_range": [
+        "RELAUNCH",
+        "RELAUNCH"
+      ]
+    },
+    {
+      "line": 367,
+      "marker": "New Map created with 648 points",
+      "phase_range": [
+        "RETURN_ROUTE",
+        "RETURN_ROUTE"
+      ]
+    }
+  ],
+  "vio.log": [
+    {
+      "line": 87,
+      "marker": "424546727] [stereo_inertial_sim_node]: 未跟踪成功 state=NOT_INITIALIZED (累计 1 帧)",
+      "phase_range": [
+        "startup",
+        "startup"
+      ]
+    },
+    {
+      "line": 93,
+      "marker": "New Map created with 487 points",
+      "phase_range": [
+        "startup",
+        "startup"
+      ]
+    },
+    {
+      "line": 252,
+      "marker": "79275746] [stereo_inertial_sim_node]: 未跟踪成功 state=NOT_INITIALIZED (累计 90 帧)",
+      "phase_range": [
+        "CLIMB",
+        "CLIMB"
+      ]
+    },
+    {
+      "line": 364,
+      "marker": "5083340] [stereo_inertial_sim_node]: 未跟踪成功 state=NOT_INITIALIZED (累计 180 帧)",
+      "phase_range": [
+        "EXCITE",
+        "EXCITE"
+      ]
+    },
+    {
+      "line": 376,
+      "marker": "New Map created with 515 points",
+      "phase_range": [
+        "EXCITE",
+        "EXCITE"
+      ]
+    }
+  ]
+}

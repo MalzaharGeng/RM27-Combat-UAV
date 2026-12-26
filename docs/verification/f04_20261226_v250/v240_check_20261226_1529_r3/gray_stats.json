@@ -1,0 +1,29 @@
+{
+  "vio": {
+    "hit": 434,
+    "fill": 9132,
+    "busy": 1037,
+    "uncached": 0,
+    "conflict": 0,
+    "pool_new": 4,
+    "pool_reuse": 10599
+  },
+  "stereo": {
+    "hit": 470,
+    "fill": 1473,
+    "busy": 1155,
+    "uncached": 0,
+    "conflict": 0,
+    "pool_new": 4,
+    "pool_reuse": 3094
+  },
+  "tag": {
+    "hit": 1965,
+    "fill": 54,
+    "busy": 0,
+    "uncached": 0,
+    "conflict": 0,
+    "pool_new": 0,
+    "pool_reuse": 0
+  }
+}

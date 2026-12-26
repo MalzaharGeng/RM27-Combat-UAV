@@ -1,0 +1,55 @@
+--- a/continuous_flare_height.py
++++ b/continuous_flare_height.py
+@@ -15,4 +15,24 @@
+ 
+ 
++def recent_pressure(pressures, sim, *, checkout=False):
++    """Use only received samples whose exposure has reached the sim clock."""
++    window = [(t, p) for t, p in pressures if 0 <= sim - t / 1e6 <= .42]
++    if len(window) < 10 or sim - window[-1][0] / 1e6 > .15:
++        return None
++    values = [p for _, p in window]
++    if not checkout:
++        return statistics.median(values)
++
++    # Only for the stationary Tag checkout: average the central 80% of
++    # the raw readings. Never trim the subsequent per-exposure safety checks.
++    history = [(t, p) for t, p in pressures if 0 <= sim - t / 1e6 <= .80]
++    # Never bridge an interruption or synthesize missing pressure readings.
++    if len(values) < 16 or any(b[0] - a[0] > 150_000 for a,b in zip(history, history[1:])):
++        return None
++    values = sorted(p for _, p in history)
++    trim = len(values) // 10
++    return statistics.fmean(values[trim:-trim])
++
++
+ @dataclass(frozen=True)
+ class CheckoutSample:
+@@ -22,4 +42,27 @@
+     xy_ned: tuple
+     local_down_m: float
++
++
++def short_pressure(pressures, sim):
++    """Independent veto: last 16 fresh readings, excluding one spike per tail."""
++    values = [p for t, p in pressures if 0 <= sim - t / 1e6 <= .42]
++    if len(values) < 16 or not any(0 <= sim - t / 1e6 <= .15 for t, _ in pressures):
++        return None
++    return statistics.fmean(sorted(values[-16:])[1:-1])
++
++
++def pressure_change_error(samples, fast_pa):
++    """Veto a recent pressure change inconsistent with independent Tag motion.
++
++    The first two distinct exposures give a short, low-noise reference.
++    Compare the current raw-window median to it, not to a moving centre
++    that can follow the same step. Never use this path to grant clearance.
++    """
++    if len(samples) < 2 or fast_pa is None or not math.isfinite(fast_pa):
++        return math.inf
++    first, second = samples[0], samples[1]
++    ref_pa = (first.pressure_pa + second.pressure_pa) * .5
++    ref_up = (first.tag_up_m + second.tag_up_m) * .5
++    return abs(pressure_height_m(fast_pa, ref_pa) - (samples[-1].tag_up_m - ref_up))
+ 
+ 

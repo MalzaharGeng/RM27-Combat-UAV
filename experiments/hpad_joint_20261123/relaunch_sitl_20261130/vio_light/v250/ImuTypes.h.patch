@@ -1,0 +1,9 @@
+--- a/ImuTypes.h
++++ b/ImuTypes.h
+@@ -41,5 +41,5 @@
+ {
+ 
+-const float GRAVITY_VALUE=9.81;
++const float GRAVITY_VALUE=9.8f;
+ 
+ //IMU measurement (gyro, accelerometer and timestamp)

@@ -8,3 +8,8 @@ docs/verification/f04_20261207/** -text -whitespace
 # The archived f04 survey verifies the source digest, including whitespace.
 experiments/hpad_joint_20261123/relaunch_sitl_20261130/stage2/survey_return.py -text -whitespace
 docs/verification/f04_20261215_combined/** -text -whitespace
+
+# Keep v2.5.0 evidence checksums, CSV line endings and patch context intact.
+docs/verification/f04_20261226_v250/** -text
+docs/verification/f04_20261226_v250/**/*.csv whitespace=cr-at-eol
+experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v250/*.patch -text -whitespace
