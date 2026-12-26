@@ -1,6 +1,8 @@
 # 板端回放验证
 
-分支：`实机验证`。板端版本：`v2.5.0-1.6.1`，其中前段对应 WSL 基线，后段为板端版本号。末位记录诊断及构建修改，中间位记录算法与数据通路的变更。见[优化版本记录](REPORT.md)。算法基线：[v2.5.0](https://github.com/MalzaharGeng/RM27_drone_sim/tree/v2.5.0)。[试验记录](REPORT.md) · [逐轮数据](results.csv) · [板端调参](tuning/README.md) · [分段测试](runtime/README.md)
+[RM27 Combat 无人机自主导航系统（RM27-CUAV）](../../../README.md)
+
+分支：`实机验证`。板端版本：`v2.5.0-1.6.1`，其中前段对应 WSL 基线，后段为板端版本号。末位记录诊断及构建修改，中间位记录算法与数据通路的变更。见[优化版本记录](REPORT.md)。算法基线：[v2.5.0](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/v2.5.0)。[试验记录](REPORT.md) · [逐轮数据](results.csv) · [板端调参](tuning/README.md) · [分段测试](runtime/README.md)
 
 本目录用于在香橙派上编译和复测双目惯性定位、辅助双目定位与前视 AprilTag。输入为 Gazebo 录制的双目图像、IMU 和姿态。回放在独立网络命名空间内运行，仅启用回环接口。无需启动 WSL、Gazebo 或 PX4。本阶段未接入实机相机、IMU 和飞控。
 
@@ -16,8 +18,8 @@
 sudo apt-get update
 sudo apt-get install -y git git-lfs
 git lfs install
-git clone --branch 实机验证 --single-branch --depth 1 --filter=blob:none --sparse https://github.com/MalzaharGeng/RM27_drone_sim.git
-cd RM27_drone_sim
+git clone --branch 实机验证 --single-branch --depth 1 --filter=blob:none --sparse https://github.com/MalzaharGeng/RM27-Combat-UAV.git
+cd RM27-Combat-UAV
 git sparse-checkout set boards/orangepi/replay
 git lfs pull --include="boards/orangepi/replay/data/*"
 cd boards/orangepi/replay
