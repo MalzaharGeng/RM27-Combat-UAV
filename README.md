@@ -1,14 +1,34 @@
-# RM27 Drone-Harrier 无人机导航仿真
+# RM27 Combat UAV Autonomous Navigation System
 
-**当前基线 v2.5.0** · [构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [五轮验收报告](docs/verification/f04_20261226_v250/README.md) · [逐轮数据](docs/verification/f04_20261226_v250/results.csv) · [版本台账](docs/VERSIONS.md)
-
-在 Gazebo 的 RMUC 场地中，Harrier 通过 ORB-SLAM3 估计位姿，由 PX4 执行 Offboard 航线控制。2026-12-26，**连续五轮无动力审计和有动力整轮均通过（5/5）**，每轮均保留原地图完成复飞和返航。
-
-**任务流程：** H 台起飞 → VIO 初始化与位置接管 → 板前悬停、降落停桨 → 同图复飞与掉头 → 返航 → 前视、下视 AprilTag 交接 → H 台精降与解武。
+**RM27 Combat 无人机自主导航系统（RM27-CUAV）** 面向 RoboMaster 2027，研究无人机在无卫星定位条件下的自主往返与精准降落。系统以 Harrier 四旋翼为平台，使用 ORB-SLAM3 估计双目视觉惯性位姿，由 PX4 融合定位结果并执行航线。返航末段通过前视、下视 AprilTag 完成引导与对中，结合 ToF 测距修正下降高度。
 
 ![Gazebo 中的 Harrier、H 台与 AprilTag](docs/images/harrier_hangar_tags.png)
 
-## 验证结果
+## 版本与验证范围
+
+| 分支 | 版本 | 验证内容 | 运行入口与记录 |
+| --- | --- | --- | --- |
+| [master](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/master) | [v2.5.0](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/v2.5.0) | WSL 下 PX4 与 Gazebo 闭环仿真，连续 5 轮完成往返任务 | [构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [验收报告](docs/verification/f04_20261226_v250/README.md) · [逐轮数据](docs/verification/f04_20261226_v250/results.csv) |
+| [实机验证](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/实机验证) | v2.5.0-1.6.1 | 香橙派板端回放验证，使用仿真录包，尚未接入实机传感器和飞控 | [换板编译与运行](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/README.md) · [优化与复测记录](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/REPORT.md) · [逐轮数据](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/results.csv) |
+
+## 板端回放验证
+
+Orange Pi Zero 3W 在 Ubuntu 22.04 和 ROS 2 Humble 下并行运行主定位、辅助双目和前视 AprilTag。单轮录包长 28.644 s，含 869 对双目图像和 7,166 条 IMU 数据。下表按回放期间的 CPU 均温分组，主定位频率按整包输出位姿数除以录包时长计算。
+
+| 板端版本 | CPU 均温区间 | 轮数 | 主定位平均输出 | 完成第二阶段视觉惯性优化（BA2） |
+| --- | --- | ---: | ---: | ---: |
+| v2.5.0-1.6.1 | 85°C 至不足 90°C | 1 | 12.46 Hz | 1/1 |
+| v2.5.0-1.6.1 | ≥90°C | 2 | 10.14 Hz | 0/2 |
+
+三轮均收齐 IMU，最长相邻位姿间隔为 364–528 ms，尚未达到 20 Hz、最大间隔 200 ms 的目标。原速回放记录的是视觉算法输出；下文的 21.05 Hz 统计的是仿真中位置接管后 PX4 有效融合外部视觉的频率，两者不能直接比较。
+
+## PX4 / Gazebo 闭环仿真
+
+Harrier 从 H 台起飞，完成视觉惯性定位（VIO）初始化后由 PX4 接管位置控制。飞至板前悬停、降落停桨，保留原地图复飞并掉头，沿返航航线回到 H 台，完成 Tag 引导、精降和解武。
+
+2026-12-26，v2.5.0 连续五轮均通过配套的无动力审计与有动力仿真。H 台落点水平误差平均 **2.12 mm**，最大 **4.06 mm**。[版本台账](docs/VERSIONS.md)
+
+### 任务与定位
 
 本批次在 Ubuntu 26.04 WSL 中运行 PX4/Gazebo SITL，使用 f04 组合航线、`full_nested_tag`、无头模式，关闭原始图像与 IMU 内录。五轮串行执行，无补跑、无替换。
 
@@ -53,13 +73,14 @@
 
 </details>
 
-## 无人机配置
+## Harrier 机型与传感器
 
 | 部件 | 型号或配置 | 用途 |
 | --- | --- | --- |
 | 机体 | Drone-Harrier 四旋翼 | Gazebo 使用 `drone_harrier` 模型 |
 | 飞控与电调 | 微空 MicoAir 743 V2 AIO 35A | PX4 飞控及电机输出 |
-| 机载计算 | 香橙派 CM5，RK3588S，4 GB 内存、32 GB 存储 | 机载视觉与任务计算 |
+| 机载计算（设计选型） | 香橙派 CM5，RK3588S，4 GB 内存、32 GB 存储 | 机载视觉与任务计算 |
+| 板端回放（实测平台） | Orange Pi Zero 3W，4 GB 内存 | ARM64 编译及双目、IMU、前视 Tag 回放 |
 | 动力 | 4 × T-MOTOR 1204 6500 KV，1816 螺旋桨 | 实机动力选型 |
 | 前视双目 | DECXIN 成品双目 | 双目惯性定位；仿真每路 960 × 720、30 Hz，基线 50 mm |
 | 下视相机 | OV9281 灰度全局快门，1280 × 800，目标 120 Hz | 下视 AprilTag 观测；仿真已接入，实物装机待验证 |
@@ -83,7 +104,7 @@
 
 [系统结构与源码索引](docs/ARCHITECTURE.md) · [Harrier 模型、相机与 Tag 坐标](docs/HARRIER_HANGAR.md)
 
-## VIO 减负与本机调试
+## WSL 仿真参数与调试
 
 v2.5.0 以 a09/b04 为基础，主 VIO 和辅助双目各设 2 个 OpenCV 线程。辅助双目在 PX4 确认位置接管后从约 30 Hz 降至 5 Hz，主 VIO 全程不限频。
 
@@ -106,7 +127,7 @@ v2.5.0 以 a09/b04 为基础，主 VIO 和辅助双目各设 2 个 OpenCV 线程
 
 </details>
 
-## 离线测试与回放
+## WSL 离线测试与日志复算
 
 在 Linux 或 WSL 的仓库根目录运行。离线源码测试使用 Python、NumPy 和 OpenCV；复算 PX4 日志还需 pyulog。安装与版本说明见[运行手册](docs/OPERATIONS.md)。
 
