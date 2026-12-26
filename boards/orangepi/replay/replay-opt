@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# v2.5.0 isolated replay; no PX4 bridge or control nodes.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+id=${1:-check_$(date -u +%Y%m%d_%H%M%S)}
+rate=${2:-1}
+[[ "$id" =~ ^[a-z][a-z0-9_]{0,55}$ && "$rate" =~ ^(0\.5|1|1\.0)$ ]] || { echo 'usage: bash replay-opt [lowercase_run_id] [1|0.5]' >&2; exit 2; }
+mkdir -p logs
+test ! -e "logs/$id" || { echo "Run exists: $id" >&2; exit 2; }
+sha256sum --strict --quiet -c baseline.sha256
+python3 -B - <<'PY'
+import json
+from pathlib import Path
+if json.loads(Path('../../tuning/params.json').read_text()) != json.loads(Path('frozen.json').read_text()):
+    raise SystemExit('Frozen replay requires default params. Use rm27-tune show; save edits before reset.')
+PY
+unset RM27_LAYOUT RM27_PIN RM27_BIND ROS_DISCOVERY_SERVER ROS_STATIC_PEERS CYCLONEDDS_URI FASTDDS_DEFAULT_PROFILES_FILE
+unshare -Urn bash bench.sh "$id" "$rate" mono 1
+python3 -B metrics.py --single "$id"
+python3 -B - "$id" <<'PY'
+import sys,json
+from pathlib import Path
+d=Path("logs")/sys.argv[1]
+v=json.loads((d/"summary.json").read_text())
+check={'processes':all((d/(k+".exit")).read_text()=="0" for k in ('player','vio','stereo','tag')),
+ 'all_sent':v['pairs_sent']==869 and v['imu_sent']==7166,'imu':v['imu_order'] and v['imu_accepted']==7166,'poses':v['finite'] and v['timestamps'],
+ 'stale':"stale=0" in v['player'],'ba2':v['ba2'],'clock':not v['resets'],'tracking':not v['tracker_resets'],
+ 'rate':v['hz_full']>=20,'continuity':bool(v['pose_gap_ms']) and max(v['pose_gap_ms']['max'],v['end_gap_ms'],v['start_gap_ms'])<=200}
+print(d, "performance only; map quality requires separate truth evaluation")
+print(json.dumps(check,indent=2))
+if not all(check.values()):sys.exit(3)
+PY

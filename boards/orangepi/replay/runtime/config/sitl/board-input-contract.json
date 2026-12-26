@@ -1,0 +1,38 @@
+{
+  "profile": "SITL/replay input contract; not a runtime launcher",
+  "clock": {
+    "topic": "/rm27/input/time_reference",
+    "type": "sensor_msgs/msg/TimeReference",
+    "source": "header.stamp",
+    "epoch": "time_ref"
+  },
+  "stereo": {
+    "left": "/rm27/input/stereo/left/image",
+    "right": "/rm27/input/stereo/right/image",
+    "type": "sensor_msgs/msg/Image",
+    "qos": "reliable"
+  },
+  "imu": {
+    "topic": "/rm27/input/imu",
+    "type": "sensor_msgs/msg/Imu",
+    "qos": "best_effort"
+  },
+  "tag": {
+    "left": "/rm27/input/tag/left/image",
+    "right": "/rm27/input/tag/right/image",
+    "down": "/rm27/input/tag/down/image",
+    "down_info": "/rm27/input/tag/down/camera_info",
+    "front_encoding": "rgb8",
+    "down_encoding": "mono8"
+  },
+  "tof": {
+    "topic": "/rm27/input/tof",
+    "type": "sensor_msgs/msg/Range"
+  },
+  "sitl_only": {
+    "sim_clock": "/clock",
+    "motor_readback": "/rm27/sitl/motor_readback",
+    "motor_type": "sensor_msgs/msg/JointState",
+    "motor_values": "four simulator velocity readbacks"
+  }
+}

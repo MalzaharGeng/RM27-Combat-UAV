@@ -1,0 +1,17 @@
+{
+  "features": 1000,
+  "fast_initial": 20,
+  "fast_min": 7,
+  "levels": 8,
+  "scale": 1.2,
+  "sync_ms": 5.0,
+  "tof_max_age_ms": 120,
+  "tof_max_correction_mm": 25,
+  "left": "/rm27/input/stereo/left/image",
+  "right": "/rm27/input/stereo/right/image",
+  "imu": "/rm27/input/imu",
+  "down": "/rm27/input/tag/down/image",
+  "tof": "/rm27/input/tof",
+  "pressure": "/rm27/input/pressure",
+  "clock": "/rm27/input/time_reference"
+}

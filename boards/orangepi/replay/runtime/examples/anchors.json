@@ -1,0 +1,10 @@
+{
+  "start_us": 1000000,
+  "initial_tag_us": 1000000,
+  "pad_anchor": {
+    "contact_down_m": 0.0,
+    "pressure_pa": 101325.0,
+    "pressure_anchor_up_m": 0.18
+  },
+  "tof_contact_m": 0.03615
+}

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -eo pipefail
+base=$(dirname "$(realpath "$0")")
+export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export PYTHONPATH="$base/python:$base/python/stage2:$base/ros"
+export LD_LIBRARY_PATH="$base/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export RM27_GRAY_LIB="$base/lib/libgray_cache.so"
+cmd=${1:-help}
+shift || true
+case "$cmd" in
+ check)
+  (cd "$base" && sha256sum --strict --quiet -c SHA256SUMS)
+  python3 -B "$base/python/rm27_algo.py" route >/dev/null
+  python3 -B -m unittest discover -s "$base/python"
+  exec python3 -B "$base/python/self_check.py" ;;
+ tag) exec python3 -B "$base/python/tag_frame.py" "$@" ;;
+ landing) exec python3 -B "$base/python/landing_check.py" "$@" ;;
+ route|guard|checkout) exec python3 -B "$base/python/rm27_algo.py" "$cmd" "$@" ;;
+ vio|stereo|observe|deps)
+  source /opt/ros/humble/setup.bash
+  export ROS_LOCALHOST_ONLY=1 RM27_CONTINUOUS_PROFILE=full_nested_tag
+  export PYTHONPATH="$base/python:$base/python/stage2:$base/ros:$PYTHONPATH"
+  export FASTRTPS_DEFAULT_PROFILES_FILE="$base/config/loopback.xml"
+  export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+  if [[ "$cmd" == deps ]]; then
+    for bin in "$base/bin/"*; do
+      report=$(ldd -r "$bin" 2>&1)
+      if grep -E 'not found|undefined symbol' <<<"$report"; then exit 1; fi
+    done
+    exec python3 -B -c 'import tag_observer,cv2; from px4_msgs.msg import VehicleAttitude; VehicleAttitude.__class__.__import_type_support__(); print("ROS 2 and ARM64 dependencies OK")'
+  fi
+  if [[ "$cmd" == observe ]]; then
+    [[ $# -gt 0 ]] || { echo 'observe OUTPUT_DIRECTORY' >&2; exit 2; }
+    mkdir -p "$1"
+    exec python3 -B "$base/python/tag_observer.py" "$@"
+  fi
+  common=(-p "vocab_file:=$base/data/ORBvoc.txt" -p "settings_file:=$base/config/sitl/RM27_Harrier_IMU_Stereo_baseline.yaml" -p use_viewer:=false -p sync_tolerance:=0.005)
+  if [[ "$cmd" == vio ]]; then
+    exec "$base/bin/rm27-vio-a09" --ros-args --params-file "$base/config/replay/a09.yaml" "${common[@]}" "$@"
+  fi
+  exec "$base/bin/rm27-bootstrap-stereo" --ros-args "${common[@]}" -p post_handoff_hz:=5 "$@" ;;
+ help|--help|-h) echo 'rm27-algo v2.5.0-1.6.1 | check | deps | route | tag front/down | landing ANCHORS | guard | checkout | vio | stereo | observe OUTPUT_DIRECTORY | with-gray COMMAND' ;;
+ with-gray)
+  [[ $# -gt 0 ]] || exit 2
+  dir=$(mktemp -d /dev/shm/rm27-algo.XXXXXXXX)
+  trap 'if [[ -f "$dir/front.bin" ]]; then unlink "$dir/front.bin"; fi; rmdir "$dir"' EXIT
+  export RM27_GRAY_CACHE="$dir/front.bin"
+  python3 -B "$base/python/gray_client.py" init
+  "$@" ;;
+ *) echo "Unknown algorithm: $cmd" >&2; exit 2 ;;
+esac

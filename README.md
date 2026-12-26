@@ -1,4 +1,12 @@
-# RM27 Drone-Harrier 无人机导航仿真
+# RM27 Drone-Harrier · 实机验证
+
+## [板端回放验证](boards/orangepi/replay/README.md)
+
+**板端优化版 v2.5.0-1.6.1** · 香橙派 ARM64 · ROS 2 Humble · 双目惯性定位与前视 AprilTag。使用仿真录包评估板端计算和时序，尚未接入实机传感器。
+
+[换板编译与运行](boards/orangepi/replay/README.md) · [试验记录与温度分组](boards/orangepi/replay/REPORT.md) · [逐轮结果](boards/orangepi/replay/results.csv) · [分段调参](boards/orangepi/replay/tuning/README.md)
+
+## WSL 仿真基线
 
 **当前基线 v2.5.0** · [构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [五轮验收报告](docs/verification/f04_20261226_v250/README.md) · [逐轮数据](docs/verification/f04_20261226_v250/results.csv) · [版本台账](docs/VERSIONS.md)
 

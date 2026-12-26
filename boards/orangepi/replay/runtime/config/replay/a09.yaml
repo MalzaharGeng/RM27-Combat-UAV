@@ -1,0 +1,10 @@
+rm27_vio_a09:
+  ros__parameters:
+    left_topic: /rm27/input/stereo/left/image
+    right_topic: /rm27/input/stereo/right/image
+    imu_topic: /rm27/input/imu
+    clock_topic: /rm27/input/time_reference
+    use_viewer: false
+    sync_tolerance: 0.005
+    init_gate: "off"
+    sim_nav_guard: false

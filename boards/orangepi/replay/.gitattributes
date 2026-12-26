@@ -1,0 +1,4 @@
+* -text
+data/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+*.tar.gz -whitespace
+*.csv -whitespace

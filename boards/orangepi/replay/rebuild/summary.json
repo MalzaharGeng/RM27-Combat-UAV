@@ -1,0 +1,93 @@
+{
+  "discarded": {
+    "superseded_by_matched_pair": 910,
+    "native_queue_full": 240,
+    "result_expired": 2,
+    "rx_clock_reject": 2
+  },
+  "name": "rebuild_r1",
+  "hz_full": 10.159196,
+  "start_gap_ms": 96.0,
+  "end_gap_ms": 0.0,
+  "process_rc": 0,
+  "player": "sent=869 imu=7166 poses=291 aux=66 stale=0",
+  "pairs_sent": 869,
+  "imu_sent": 7166,
+  "image_pairs_rx": 869,
+  "track_pairs": 294,
+  "imu_rx": 7166,
+  "imu_accepted": 7166,
+  "imu_order": true,
+  "tracker_resets": 0,
+  "e2e_ms": {
+    "n": 291,
+    "p50": 126.813,
+    "p95": 168.599,
+    "max": 184.789
+  },
+  "poses": 291,
+  "pose_hz": 10.158,
+  "finite": true,
+  "timestamps": true,
+  "aux": 66,
+  "tag": {
+    "accepted": 5,
+    "published_to_sitl_pilot": 42,
+    "image_quality_or_no_stereo": 1,
+    "no_tag": 14,
+    "no_exposure_attitude": 1
+  },
+  "ba2": false,
+  "resets": 0,
+  "map_end": [
+    "29",
+    "1494"
+  ],
+  "pose_gap_ms": {
+    "n": 290,
+    "p50": 100.0,
+    "p95": 132.0,
+    "max": 528.0
+  },
+  "pairs": {
+    "track": 294
+  },
+  "pub_late_ms": {
+    "n": 869,
+    "p50": 5.383,
+    "p95": 13.202,
+    "max": 44.125
+  },
+  "imu_late_ms": {
+    "n": 7166,
+    "p50": 0.29,
+    "p95": 4.048,
+    "max": 24.487
+  },
+  "publish_ms": {
+    "n": 869,
+    "p50": 5.091,
+    "p95": 11.085,
+    "max": 43.618
+  },
+  "image_rx_ms": {
+    "n": 1738,
+    "p50": 8.508,
+    "p95": 20.677,
+    "max": 53.368
+  },
+  "imu_rx_ms": {
+    "n": 7166,
+    "p50": 3.466,
+    "p95": 10.93,
+    "max": 30.27
+  },
+  "track_ms": {
+    "n": 294,
+    "p50": 101.299,
+    "p95": 136.443,
+    "max": 417.715
+  },
+  "peak_C": 93.338,
+  "min_available_MB": 2005
+}

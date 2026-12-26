@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -eo pipefail
+here=$(dirname "$(realpath "$0")")
+algo=$(realpath "$here/../algorithms-v2.5.0")
+if [[ "$1" == sensors || "$1" == vio || "$1" == stereo ]]; then
+ source /opt/ros/humble/setup.bash
+ export ROS_LOCALHOST_ONLY=1
+fi
+export PYTHONPATH="$algo/python:$algo/python/stage2:$algo/ros:${PYTHONPATH:-}"
+export LD_LIBRARY_PATH="$algo/lib:${LD_LIBRARY_PATH:-}"
+export RM27_GRAY_LIB="$algo/lib/libgray_cache.so"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+exec python3 -B "$here/tune.py" "$@"
