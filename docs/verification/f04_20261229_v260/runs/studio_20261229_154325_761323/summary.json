@@ -1,0 +1,112 @@
+{
+  "name": "studio_20261229_154325_761323",
+  "deg": 90,
+  "pass_status": "PASS",
+  "error": null,
+  "pad_mm": 0.612,
+  "board": [
+    601,
+    812
+  ],
+  "hover": [
+    151,
+    151
+  ],
+  "span_s": 19.964,
+  "max_gap_ms": 68.0,
+  "position_mm": [
+    5.4715,
+    13.7295,
+    23.0857
+  ],
+  "rms_px": [
+    0.16,
+    0.3557,
+    0.7022
+  ],
+  "solve_ms": [
+    1.9949,
+    2.7248,
+    5.3583
+  ],
+  "nested": [
+    144,
+    239
+  ],
+  "first_s": 172.888,
+  "outer": 3,
+  "inner": 141,
+  "ttf_ms": -4.0,
+  "first_xy_mm": 43.21,
+  "tag_xy_mm": [
+    1.731,
+    2.6635,
+    3.0343
+  ],
+  "tag_z_mm": [
+    0.4654,
+    12.908,
+    16.0445
+  ],
+  "tag_rms": [
+    0.0862,
+    0.1429,
+    0.1836
+  ],
+  "initial_tag_mm": [
+    2.5988,
+    3.0143,
+    3.0343
+  ],
+  "loaded_deg": 90.0,
+  "initial_empty": 211,
+  "valid_after_first": 601,
+  "phases": {
+    "PREFLIGHT": 12.524000000000001,
+    "ACQUIRE": 15.584,
+    "ARMING": 17.668,
+    "CLIMB": 17.708,
+    "SHIFT_RIGHT": 20.136,
+    "EXCITE": 21.76,
+    "SETTLE": 34.86,
+    "POSITION_REQUEST": 38.352,
+    "HPAD_HOLD": 38.876,
+    "ROUTE_ENTRY": 42.084,
+    "OUTBOUND": 75.212,
+    "TERMINAL_HOLD": 73.608,
+    "BOARD_HOVER": 81.588,
+    "BOARD_RETREAT": 86.62,
+    "LAND": 90.64,
+    "DISARM": 103.908,
+    "COMPLETE": 191.708,
+    "BOARD_RELEASE": 104.464,
+    "RECOVER_SAME_MAP": 104.656,
+    "RETURN_ACQUIRE": 105.776,
+    "RELAUNCH": 106.96,
+    "TURN_HPAD": 116.572,
+    "RETURN_ROUTE": 135.012,
+    "TAG_ACQUIRE": 172.888,
+    "TAG_DESCEND": 173.628,
+    "TAG_FLARE": 182.688,
+    "PAD_CONTACT_WAIT": 185.844,
+    "PAD_DISARM": 190.396
+  },
+  "guidance_frames": [
+    123,
+    123
+  ],
+  "first_inner_s": 0.232,
+  "acquire_s": 0.74,
+  "tag_px_initial": {
+    "outer": [
+      64.9274,
+      64.9622,
+      64.9625
+    ],
+    "inner": [
+      16.1464,
+      16.1648,
+      16.1654
+    ]
+  }
+}

@@ -1,0 +1,339 @@
+--- a/check_direct_preflight.sh
++++ b/check_direct_preflight.sh
+@@ -22,7 +22,7 @@
+ mkdir "$d"
+ source "$root/env.sh"
+ if [[ "${2:-observe}" =~ ^(bootstrap|gcs|attitude_check|candidate_check|short|outbound|stage1_check|stage1)$ ]]; then
+-    texture="$here/evidence/arena_texture_tuned_f04"
++    texture="$(realpath "$here/evidence/arena_texture_tuned_f04")"
+     [[ -s "$texture/rmuc_2027/model.sdf" && -s "$texture/texture_manifest.json" ]]
+     export GZ_SIM_RESOURCE_PATH="$texture:$GZ_SIM_RESOURCE_PATH"
+     printf '%s\n' "$GZ_SIM_RESOURCE_PATH" > "$d/gz_resource_path.txt"
+@@ -45,7 +45,7 @@
+     cp "$here/stage1_scene.sha256" "$d/"
+     cmp "$d/gz_resource_path.txt" "$here/evidence/direct_f04_outbound_20261202_opt01/gz_resource_path.txt"
+     ip -o addr show > "$d/network_interfaces.txt"
+-    sha256sum "$here"/sitl_f04_flight.py "$here"/f04_{cruise3,fusion_edge,board_anchor,board_feedback}.py \
++    sha256sum "$here"/sitl_f04_flight.py "$here"/f04_{cruise3,fusion_edge,armor,board_anchor,board_feedback}.py \
+         "$here"/check_direct_preflight.sh "$here"/run_f04_stage1.sh "$here"/stage1_prelaunch.py >"$d/stage1_control.sha256"
+     python3 -B "$here/stage1_prelaunch.py" "$d" "$operation"
+     export PX4_PARAM_EKF2_EV_DELAY=0
+@@ -60,7 +60,7 @@
+     printf '\n' >>"$d/launch_command.txt"
+ fi
+ git -C "$root" rev-parse HEAD > "$d/git_head.txt"
+-export EXP_WORLD_SDF="$exp/hangar_front_tag/rm27_hangar_front_tag.sdf"
++export EXP_WORLD_SDF="$here/hangar_front_tag/rm27_hangar_front_tag.sdf"
+ export EXP_PX4_BIN="$exp/height20/px4_ned/px4"
+ export ROS_DOMAIN_ID=63 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ if [[ "$operation" =~ ^stage1(_check)?$ ]]; then
+@@ -108,7 +108,7 @@
+     setsid python3 -B "$here/sitl_gcs_heartbeat.py" 9>&- >"$d/gcs.log" 2>&1 &
+     pids+=("$!")
+ fi
+-setsid bash "$exp/start_px4.sh" 9>&- >"$d/px4.log" 2>&1 &
++setsid bash "$here/armor_start_px4.sh" 9>&- >"$d/px4.log" 2>&1 &
+ pids+=("$!")
+ px4_pid=$!
+ for _ in $(seq 1 35); do
+--- a/f04_board_feedback.py
++++ b/f04_board_feedback.py
+@@ -1,12 +1,13 @@
+ """Fresh, bounded terminal observation correction; never rebase the H-pad frame."""
+ from collections import deque
+ import math
++import f04_armor_config as C
+ from statistics import median
+ 
+ 
+ class BoardFeedback:
+     def __init__(self):
+-        self.samples=deque(maxlen=12)
++        self.samples=deque(maxlen=C.BUF)
+         self.last=0
+         self.offset=(0.,0.,0.)
+         self.last_active=None
+@@ -15,30 +16,30 @@
+         if not (record and record.get("epoch")==epoch and record.get("result")):
+             return False
+         t=record["exposure_us"]
+-        if (type(t) is not int or t<=self.last or not -.025<=sim-t/1e6<=.20
+-                or not 0<=now-record["mono"]<=.24):
++        if (type(t) is not int or t<=self.last or not -.025<=sim-t/1e6<=C.FRESH
++                or not 0<=now-record["mono"]<=C.WALL):
+             return False
+         drift=tuple(a-b for a,b in zip(record["result"]["enu"],record["prior_enu"]))
+-        if len(drift)!=3 or not all(map(math.isfinite,drift)) or math.hypot(*drift)>.23:
++        if len(drift)!=3 or not all(map(math.isfinite,drift)) or math.hypot(*drift)>C.DRIFT:
+             return False
+         self.samples.append((t,drift))
+         self.last=t
+         return True
+ 
+     def correction(self,sim):
+-        if not -.025<=sim-self.last/1e6<=.20:
++        if not -.025<=sim-self.last/1e6<=C.FRESH:
+             return None
+-        active=[(t,p) for t,p in self.samples if self.last-t<=390_000]
+-        if len(active)<4 or active[-1][0]-active[0][0]<95_000:
++        active=[(t,p) for t,p in self.samples if self.last-t<=C.WINDOW]
++        if len(active)<C.COUNT or active[-1][0]-active[0][0]<C.SPAN:
+             return None
+         center=tuple(median(p[i] for _,p in active) for i in range(3))
+-        if max(math.dist(p,center) for _,p in active)>.047:
++        if max(math.dist(p,center) for _,p in active)>C.SPREAD:
+             return None
+         return center
+ 
+     def track(self,center,dt):
+         change=tuple(x-y for x,y in zip(center,self.offset))
+         size=math.hypot(*change)
+-        step=min(1.,.125*dt/size) if size else 1.
++        step=min(1.,C.SLEW*dt/size) if size else 1.
+         self.offset=tuple(x+step*d for x,d in zip(self.offset,change))
+-        return math.dist(self.offset,center)<=.012
++        return math.dist(self.offset,center)<=C.SETTLE
+--- a/f04_cruise3.json
++++ b/f04_cruise3.json
+@@ -8,8 +8,8 @@
+     "time": "sim_s"
+   },
+   "survey_files_sha256": {
+-    "route_design.json": "80050af7417bc0cbc91cee6a9f2966db9af5b568a1148fabd525bb66001a3b68",
+-    "survey_cruise3.py": "41ec91d98200a10db7aac6fbd371843f262a1af7bc0bc7ab62a76888d09b2174",
++    "route_design.json": "8c5919e9bef140d58e56f37540ed2b0193f324d3e0dd465226111212cc932e7c",
++    "survey_cruise3.py": "1ee0031245420fc1e2c7d1d29b41d5aeb4b3f3cd4b57a021001c654299bf0280",
+     "height_profile.npz": "08c40bee365997d61e487af3d9c4a5328ff13cf448af4106faeeec794534cd77"
+   },
+   "gazebo_world": "rm27_world",
+@@ -17,7 +17,14 @@
+     "arena_ground",
+     "arena_safety_net",
+     "arena_walls",
+-    "enemy_base_small_armor_pnp",
++    "base_armor_blue_front",
++    "base_armor_blue_side_a",
++    "base_armor_blue_side_b",
++    "base_armor_blue_top",
++    "base_armor_red_front",
++    "base_armor_red_side_a",
++    "base_armor_red_side_b",
++    "base_armor_red_top",
+     "rm27_hangar_apriltags",
+     "rmuc_2027"
+   ],
+@@ -98,7 +105,7 @@
+   "landing_speed": 0.3,
+   "main_accel": 0.3,
+   "terminal_accel": 0.2,
+-  "hover_position_tolerance": 0.08,
++  "hover_position_tolerance": 0.06,
+   "hover_speed_tolerance": 0.1,
+   "ekf2_ev_delay_ms": 0,
+   "tracking_control": {
+--- a/f04_cruise3.py
++++ b/f04_cruise3.py
+@@ -12,7 +12,7 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ CONFIG = HERE / "f04_cruise3.json"
+-SURVEY = HERE / "evidence/direct_f04_cruise3_design_20261202"
++SURVEY = HERE / "evidence/direct_f04_cruise3_design_armor"
+ NODES = ("cruise_top", "south_turn", "south_exit", "descent_start", "terminal_gate", "hover")
+ MAX_XY = (0., .22, .26, .46, .46, .23)
+ MAX_Z = (.23, 0., 0., 0., .12, .14)
+@@ -229,7 +229,7 @@
+         if not ((reserve_xy,reserve_z) == (.085,.075) and 0 < main_accel <= .30
+                 and 0 < terminal_accel <= .20 and cfg["landing_speed"] == .30
+                 and cfg["landing_sweep_xy"] == .19 and cfg["retreat_sweep"] == [.17,.16]
+-                and cfg["ekf2_ev_delay_ms"] == 0 and cfg["hover_position_tolerance"] == .08
++                and cfg["ekf2_ev_delay_ms"] == 0 and 0 < cfg["hover_position_tolerance"] <= .08
+                 and cfg["hover_speed_tolerance"] == .10
+                 and design["board_dwell_s"] == 5. and design["board_radius_m"] == .70):
+             raise ValueError("unsafe stage-one limits")
+@@ -238,7 +238,7 @@
+                 nodes["terminal_gate"][2] != 2.10 or nodes["hover"][2] != 1.60 or
+                 back[:2] != ground[:2] or back[2] != 1.60 or not .30 <= ground[2] <= .39 or
+                 not math.isclose(math.dist(back,nodes["hover"]), .48, abs_tol=1e-7) or
+-                math.dist(plate,nodes["hover"]) > .70-.08):
++                math.dist(plate,nodes["hover"]) > .70-cfg["hover_position_tolerance"]):
+             raise ValueError("route endpoints differ from the f04 clearance survey")
+ 
+         legs = []
+--- a/sitl_f04_flight.py
++++ b/sitl_f04_flight.py
+@@ -84,7 +84,7 @@
+     base=d.parent
+     proofs={key:base/run/name for key,run,name in (
+         ("pressure","direct_f04_pressure_01","pressure_fixture.json"),
+-        ("geometry","direct_f04_geometry_01","clearance.json"),
++        ("geometry","direct_f04_geometry_armor","clearance.json"),
+         ("disarmed",os.getenv("RM27_DRY_PROOF","direct_f04_candidate_02"),"flight_audit.json"))}
+     data={k:json.loads(p.read_text()) for k,p in proofs.items()}
+     if not (data["pressure"]["passed"] and data["geometry"]["passed"] and data["disarmed"]["verdict"]=="PASS"):
+--- a/stage1_prelaunch.py
++++ b/stage1_prelaunch.py
+@@ -12,7 +12,7 @@
+     base = directory.parent
+     source = base/"direct_f04_candidate_05"
+     pressure = base/"direct_f04_pressure_01/pressure_fixture.json"
+-    geometry = base/"direct_f04_geometry_01/clearance.json"
++    geometry = base/"direct_f04_geometry_armor/clearance.json"
+     old_dry = source/"flight_audit.json"
+     if not (json.loads(pressure.read_text())["passed"] and json.loads(geometry.read_text())["passed"]
+             and json.loads(old_dry.read_text())["verdict"]=="PASS"):
+--- a/test_continuous_all_routes.py
++++ b/test_continuous_all_routes.py
+@@ -12,7 +12,7 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ STAGE = HERE / "stage2"
+-REFERENCE = HERE / "evidence/direct_f04_stage2_review_20261203/return_board_height_geometry.json"
++REFERENCE = STAGE / "continuous_return_armor.json"
+ 
+ 
+ class CombinedRouteTest(unittest.TestCase):
+--- a/stage2/continuous_launch.sh
++++ b/stage2/continuous_launch.sh
+@@ -5,7 +5,7 @@
+ [[ $# -ge 2 && $# -le 3 && "$1" =~ ^direct_f04_continuous_[a-z0-9_]+$ && "$2" =~ ^(stage1|stage1_check)$ && "${3:-full}" =~ ^(full|single_tag|nested_tag|full_nested_tag)$ ]]
+ export RM27_CONTINUOUS_PROFILE="${3:-full}"
+ [[ ! -e "$base/evidence/$1" ]]
+-export RM27_STAGE1_DRY=direct_f04_stage1_dry05
++export RM27_STAGE1_DRY=direct_f04_stage1_dry_armor_v260
+ [[ "$RM27_CONTINUOUS_PROFILE" == full_nested_tag && "${RM27_ALL_ROUTES:-0}" == 1 ]]
+ export RM27_VIO_DEBUG_VIEWER="${RM27_VIO_DEBUG_VIEWER:-0}"
+ [[ "$RM27_VIO_DEBUG_VIEWER" =~ ^[01]$ ]] || {
+--- a/stage2/continuous_sitl.sh
++++ b/stage2/continuous_sitl.sh
+@@ -124,10 +124,12 @@
+     cp "$here/stage1_scene.sha256" "$d/"
+     cmp "$d/gz_resource_path.txt" "$here/evidence/direct_f04_outbound_20261202_opt01/gz_resource_path.txt"
+     ip -o addr show > "$d/network_interfaces.txt"
+-    # Read the unchanged a06 stage-one inputs here, and emit their canonical path labels.
+-    origin="$exp/relaunch_sitl_20261130"
+-    sha256sum "$here"/sitl_f04_flight.py "$here"/f04_{cruise3,fusion_edge,board_anchor,board_feedback}.py \
+-        "$here"/check_direct_preflight.sh "$here"/run_f04_stage1.sh "$here"/stage1_prelaunch.py | sed "s|  $here/|  $origin/|" >"$d/stage1_control.sha256"
++    # The local stop check and this run must use the same controller and detector.
++    sha256sum "$here"/sitl_f04_flight.py "$here"/f04_{cruise3,fusion_edge,armor,board_anchor,board_feedback}.py \
++        "$here"/check_direct_preflight.sh "$here"/run_f04_stage1.sh "$here"/stage1_prelaunch.py >"$d/stage1_control.sha256"
++    printf '%s\n' "${RM27_DOWN_FOV:-90}" > "$d/down_fov_deg.txt"
++    cp "$here/f04_armor_config.py" "$d/armor_settings.py"
++    sha256sum "$here/f04_armor_config.py" "$here/f04_projection.py" > "$d/armor_inputs.sha256"
+     python3 -B "$here/stage1_prelaunch.py" "$d" "$operation"
+     # Keep the frozen a06 stage-one baseline checks above. The Flight
+     # adapter also needs an independent dry proof for the selected build.
+@@ -135,6 +137,8 @@
+         [[ "$RM27_GUARDED_DRY_PROOF" =~ ^direct_f04_continuous_dry_[a-z0-9_]+$ ]]
+         guarded_proof="$here/evidence/$RM27_GUARDED_DRY_PROOF"
+         cmp "$here/build/direct_vio_a09/inputs.sha256" "$guarded_proof/vio_build.sha256"
++        cmp "$d/down_fov_deg.txt" "$guarded_proof/down_fov_deg.txt"
++        cmp "$d/armor_inputs.sha256" "$guarded_proof/armor_inputs.sha256"
+         cmp "$d/stage1_control.sha256" "$guarded_proof/stage1_control.sha256"
+         cmp "$d/vio_viewer_mode.txt" "$guarded_proof/vio_viewer_mode.txt"
+         cmp "$d/bootstrap_stereo_post_hz.txt" "$guarded_proof/bootstrap_stereo_post_hz.txt"
+@@ -193,10 +197,10 @@
+     "$here/stage2/acceptance.py" "$here/stage2/front_handoff_geometry.json" \
+     "$exp/tag_bootstrap/pose_geometry.py" "$exp/start_px4.sh" "$root/env.sh" \
+     "$HOME/drone_sim/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh" > "$d/continuous_inputs.sha256"
+-cp "$here/evidence/direct_f04_stage2_review_20261203/return_board_height_geometry.json" "$d/return_geometry.json"
++cp "$here/stage2/continuous_return_armor.json" "$d/return_geometry.json"
+ cp "$here/stage2/front_handoff_geometry.json" "$d/front_handoff_geometry.json"
+ cp "$here/stage2/continuous_turn_geometry.json" "$d/continuous_turn_geometry.json"
+-world="$exp/hangar_front_tag/rm27_hangar_front_tag.sdf"
++world="$here/hangar_front_tag/rm27_hangar_front_tag.sdf"
+ if [[ "$RM27_CONTINUOUS_PROFILE" =~ ^(nested_tag|full_nested_tag)$ ]]; then
+     python3 -B "$here/stage2/continuous_nested_world.py" "$world" "$d"
+     world="$d/nested_world.sdf"
+@@ -216,6 +220,18 @@
+     sha256sum "${tof_inputs[@]}" >"$d/tof_sim_source.sha256"
+     python3 -B "$here/stage2/continuous_tof_observe.py" world "$world" "$tof_model" "$d/tof_world.sdf" \
+         --engine "$tof_engine" "${contact_args[@]}"
++    if [[ $(cat "$d/down_fov_deg.txt") != 90 ]]; then
++        python3 -B - "$d/tof_world.sdf" "$d/down_fov_deg.txt" <<'PYFOV'
++import sys, math, pathlib, xml.etree.ElementTree as ET
++deg=int(pathlib.Path(sys.argv[2]).read_text())
++if deg not in (75,100,160): raise ValueError("unexpected down-camera FOV")
++w=ET.parse(sys.argv[1])
++f,=w.findall(".//sensor[@name='ov9281_down']/camera/horizontal_fov")
++assert abs(float(f.text)-math.pi/2)<1e-8
++f.text=str(math.radians(deg))
++w.write(sys.argv[1],encoding='utf-8',xml_declaration=True)
++PYFOV
++    fi
+     sha256sum "$world" "$tof_model" "$d/tof_world.sdf" >"$d/tof_scene.sha256"
+     world="$d/tof_world.sdf"
+ fi
+--- a/stage2/continuous_source_bundle.py
++++ b/stage2/continuous_source_bundle.py
+@@ -18,7 +18,8 @@
+         stage/"front_handoff_geometry.json", stage/"REPRODUCE.md",
+         stage/"audit_dual_tag.py", *sorted((cand/"analysis").glob("*.py")),
+         exp/"tag_bootstrap/pose_geometry.py", exp/"start_px4.sh",
+-        exp/"hangar_front_tag/rm27_hangar_front_tag.sdf",
++        cand/"hangar_front_tag/rm27_hangar_front_tag.sdf",
++        *(cand/"hangar_front_tag/base_armor"/name for name in ("face.png","face.obj","face.mtl")),
+         project/"env.sh", project/"scripts/truth_recorder.py",
+     ]
+     return sorted({p for p in files if p.is_file()})
+--- a/stage2/survey_return.py
++++ b/stage2/survey_return.py
+@@ -11,6 +11,7 @@
+ from prepare import CAND, EXP, ROOT, HISTORY, WORLD, digest
+ sys.path.insert(0,str(CAND))
+ from check_f04_clearance import ARENA, clip_triangles
++ARENA = ARENA.resolve()
+ 
+ 
+ def sweeping_hits(segments, files):
+@@ -32,7 +33,7 @@
+ 
+ 
+ def survey():
+-    provenance = CAND/"evidence/direct_f04_cruise3_design_20261202"
++    from f04_cruise3 import SURVEY as provenance
+     path = provenance/"route_design.json"
+     terrain_path = provenance/"height_profile.npz"
+     plan = json.loads(path.read_text())
+--- a/check_f04_clearance.py
++++ b/check_f04_clearance.py
+@@ -9,7 +9,7 @@
+ import trimesh
+ 
+ HERE=Path(__file__).resolve().parent
+-WORLD=HERE.parent/"hangar_front_tag"/"rm27_hangar_front_tag.sdf"
++WORLD=HERE/"hangar_front_tag"/"rm27_hangar_front_tag.sdf"
+ MODEL=HERE.parents[2]/"rm27_sim"/"models"/"drone_harrier"/"model.sdf"
+ ARENA=HERE/"evidence"/"arena_texture_tuned_f04"/"rmuc_2027"
+ # Surveyed ENU boxes around planned envelope, inflated for the propeller disk,
+--- a/stage2/prepare.py
++++ b/stage2/prepare.py
+@@ -13,7 +13,7 @@
+ EXP = CAND.parent
+ ROOT = EXP.parents[1]
+ HISTORY = CAND / "evidence/direct_f04_stage1_20261202_07"
+-WORLD = EXP / "hangar_front_tag/rm27_hangar_front_tag.sdf"
++WORLD = CAND / "hangar_front_tag/rm27_hangar_front_tag.sdf"
+ 
+ 
+ def digest(path):
+--- a/test_continuous_dual_tag.py
++++ b/test_continuous_dual_tag.py
+@@ -21,7 +21,7 @@
+         # Actual surveyed approach corridor, body east of the rear sign.
+         body=np.array([15.36,6.91,3.0])
+         # Derive the expected landmark separately from the frozen world.
+-        world=Path(__file__).resolve().parent.parent/"hangar_front_tag/rm27_hangar_front_tag.sdf"
++        world=Path(__file__).resolve().parent/"hangar_front_tag/rm27_hangar_front_tag.sdf"
+         tags=ElementTree.parse(world).find(".//model[@name='rm27_hangar_apriltags']")
+         model=np.array([float(x) for x in tags.findtext("pose").split()])
+         sign=np.array([float(x) for x in tags.findtext("link[@name='upright_sign_tag_rear']/pose").split()])
+--- a/test_continuous_tof_observe.py
++++ b/test_continuous_tof_observe.py
+@@ -10,7 +10,7 @@
+ from stage2.continuous_tof_observe import SENSOR, TOPIC, center_range, make_world
+ 
+ HERE = Path(__file__).resolve().parent
+-WORLD = HERE.parent / "hangar_front_tag/rm27_hangar_front_tag.sdf"
++WORLD = HERE / "hangar_front_tag/rm27_hangar_front_tag.sdf"
+ MODEL = HERE.parents[2] / "rm27_sim/models/drone_harrier/model.sdf"

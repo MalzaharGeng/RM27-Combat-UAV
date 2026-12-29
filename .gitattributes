@@ -13,3 +13,6 @@ docs/verification/f04_20261215_combined/** -text -whitespace
 docs/verification/f04_20261226_v250/** -text
 docs/verification/f04_20261226_v250/**/*.csv whitespace=cr-at-eol
 experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v250/*.patch -text -whitespace
+experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v260/*.patch -text -whitespace
+docs/verification/f04_20261229_v260/** -text
+docs/verification/f04_20261229_v260/*.csv whitespace=cr-at-eol

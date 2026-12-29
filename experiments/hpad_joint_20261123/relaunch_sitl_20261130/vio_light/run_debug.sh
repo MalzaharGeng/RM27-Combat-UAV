@@ -20,7 +20,7 @@ if [[ "$RM27_VIO_DEBUG_VIEWER" == 1 ]]; then
 fi
 if [[ -f .rm27-sitl-version ]]; then
     case "$(cat .rm27-sitl-version)" in
-        v2.3.0|v2.4.0|v2.5.0) ;;
+        v2.3.0|v2.4.0|v2.5.0|v2.6.0) ;;
         *) echo "Unknown SITL release" >&2; exit 2 ;;
     esac
     # The release defaults to 5 Hz; 0 is the matched full-rate A/B control.
@@ -29,7 +29,7 @@ if [[ -f .rm27-sitl-version ]]; then
         echo "RM27_BOOTSTRAP_POST_HZ must be 0 or 5" >&2; exit 2;
     }
 elif [[ "${RM27_BOOTSTRAP_POST_HZ:-0}" != 0 ]]; then
-    echo "Install a v2.3.0, v2.4.0 or v2.5.0 SITL runtime to enable auxiliary stereo throttling." >&2
+    echo "Install a v2.3.0, v2.4.0 or v2.5.0+ SITL runtime to enable auxiliary stereo throttling." >&2
     exit 2
 fi
 export RM27_ALL_ROUTES=1 RM27_TOF_AID=1 RM27_TOF_OBSERVE=0

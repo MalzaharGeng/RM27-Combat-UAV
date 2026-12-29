@@ -8,7 +8,8 @@
 
 | 分支 | 版本 | 验证内容 | 运行入口与记录 |
 | --- | --- | --- | --- |
-| [master](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/master) | [v2.5.0](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/v2.5.0) | WSL 下 PX4 与 Gazebo 闭环仿真，连续 5 轮完成往返任务 | [构建与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md) · [验收报告](docs/verification/f04_20261226_v250/README.md) · [逐轮数据](docs/verification/f04_20261226_v250/results.csv) |
+| [master](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/master) | [v2.6.0](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/v2.6.0) | 装甲板识别、复飞返航和四种下视视场角，5 轮闭环仿真通过 | [安装与启动](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v260/README.md) · [验证报告](docs/verification/f04_20261229_v260/README.md) · [逐轮数据](docs/verification/f04_20261229_v260/flights.csv) |
+| [debug-station](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/debug-station) | v2.6.0 | Windows + WSL 调试中心，提供双目重投影、参数工作台和运行记录 | [使用说明](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/debug-station/tools/debug_station) |
 | [实机验证](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/实机验证) | v2.5.0-1.6.1 | 香橙派板端回放验证，使用仿真录包，尚未接入实机传感器和飞控 | [换板编译与运行](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/README.md) · [优化与复测记录](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/REPORT.md) · [逐轮数据](https://github.com/MalzaharGeng/RM27-Combat-UAV/blob/实机验证/boards/orangepi/replay/results.csv) |
 
 ## 板端回放验证
@@ -26,9 +27,35 @@ Orange Pi Zero 3W 在 Ubuntu 22.04 和 ROS 2 Humble 下并行运行主定位、�
 
 Harrier 从 H 台起飞，完成视觉惯性定位（VIO）初始化后由 PX4 接管位置控制。飞至板前悬停、降落停桨，保留原地图复飞并掉头，沿返航航线回到 H 台，完成 Tag 引导、精降和解武。
 
+### v2.6.0：真实板面与双目定位
+
+红蓝基地的 8 块小装甲板使用独立图案和 16 根自发光灯条。板前定位以红方正面小板为锚点，采用灯条配对、端点插值、厚度补偿、模板检查和双目一致性校验。2026-12-29 的 5 轮仿真中，板前悬停共获得 749/749 对有效观测；H 台落点误差为 0.61–3.67 mm。下视相机默认 90°，可逐轮切换 75°、100°、160°。不同角度样本有限，详见[验证范围](docs/verification/f04_20261229_v260/README.md)。
+
+### 装甲板识别：从两根灯条到机体位置
+
+![基地正面小装甲板的双目识别与端点重投影](docs/verification/f04_20261229_v260/stereo.png)
+
+图中，绿色四角标出整板范围，紫框标出两根灯条；黄圈是经过灯厚补偿的实测端点，青色十字是按解算结果回投的端点。上方也有同样的图案，但本航线只用下方的正面板定位。**圈与十字重合表示几何拟合好，不等于绝对位置准确。** 实际位置误差另用同期 Gazebo 真值离线计算。
+
+这里仍使用 OpenCV 和 NumPy。相比常见的“阈值分割 → 轮廓 → 最小外接矩形 → 单目 PnP”示例，差别在于如何定义端点、排除相似板，以及何时允许视觉结果影响飞行。
+
+| 环节 | 常见基础做法 | 本项目的处理 |
+| --- | --- | --- |
+| 找灯条 | 全图灰度阈值，按轮廓长宽比筛选 | 将导航先验投影成搜索区，彩色输入比较目标色与其余通道，灰度输入走单独阈值。跟踪失败时扩大搜索区。 |
+| 取端点 | 直接取外接矩形短边中点 | 只在灯条中段拟合亮度加权轴线，沿最长连续亮段插值取端点，减少边缘锯齿和断裂的影响。 |
+| 修正侧面偏差 | 把所有亮像素视为同一平面 | 先估平移，再将 1.2 mm 厚灯条的后沿投影到图像，只减掉沿轴向向外的偏差，重新求解。 |
+| 解位姿 | 由单目四角同时估计旋转和平移 | 用飞行姿态和已知板面朝向约束旋转，每只眼分别解平移，补偿相机安装偏移后在 ENU 中比较机体位置。 |
+| 拒绝误识别 | 选最像的一个矩形 | 校正透视后匹配基地图案，同时比较正面板与顶板假设。多解、双目不一致或观测过期时拒绝反馈。 |
+
+默认单目重投影 RMS 上限 1.2 px，双目机体位置差上限 37 mm。两目必须同一曝光，跨帧修正还要通过时效、样本一致性和变化率检查。当前定位依赖已知的红方正面板几何和姿态先验，不需要神经网络；没有与通用 OpenCV 示例进行同数据集速度或精度对赛。
+
+[灯条与几何解算](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v260/runtime/f04_armor.py) · [双目同步与反馈入口](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v260/runtime/f04_board_anchor.py) · [下视 Tag 与落点数据](docs/verification/f04_20261229_v260/README.md)
+
+### 历史基线 v2.5.0
+
 2026-12-26，v2.5.0 连续五轮均通过配套的无动力审计与有动力仿真。H 台落点水平误差平均 **2.12 mm**，最大 **4.06 mm**。[版本台账](docs/VERSIONS.md)
 
-### 任务与定位
+#### 任务与定位
 
 本批次在 Ubuntu 26.04 WSL 中运行 PX4/Gazebo SITL，使用 f04 组合航线、`full_nested_tag`、无头模式，关闭原始图像与 IMU 内录。五轮串行执行，无补跑、无替换。
 
@@ -45,7 +72,7 @@ Harrier 从 H 台起飞，完成视觉惯性定位（VIO）初始化后由 PX4 �
 
 落点包含 Tag 和 ToF 修正，不能代替全程 VIO 定位精度。掉头误差按源曝光时刻对齐 Gazebo 真值，仅用于离线分析。本批次未与旧版交错对照，无法据此判定两版定位精度等效。
 
-### 接管后负载与外部视觉融合
+#### 接管后负载与外部视觉融合
 
 | 指标 | v2.5.0 五轮实测 |
 | --- | --- |
@@ -92,6 +119,7 @@ Harrier 从 H 台起飞，完成视觉惯性定位（VIO）初始化后由 PX4 �
 
 | 任务 | 接入状态 | 当前验证范围 |
 | --- | --- | --- |
+| 红方基地正面小装甲板识别与悬停 | 已接入 | 传统灯条检测、双目位置反馈与板前悬停，不含碰撞 |
 | 对方基地装甲板撞击及接触后自稳、悬停 | 尚未接入 | 现有单程验证板前悬停、计划降落和停桨，未验证撞击后的姿态恢复或悬停 |
 | 我方基地移动装甲板与飞镖拦截 | 尚未接入 | 现有流程使用固定场景和静态 Tag，未集成移动装甲板任务或飞镖拦截场景 |
 
@@ -106,13 +134,17 @@ Harrier 从 H 台起飞，完成视觉惯性定位（VIO）初始化后由 PX4 �
 
 ## WSL 仿真参数与调试
 
+![WSL 仿真控制台与 ORB-SLAM3 地图、当前帧联调](docs/images/rm27_station_orb_viewer.png)
+
+选“带 Viewer”后，左侧控制台显示任务阶段、Gazebo 真值航迹和 PX4 状态；右上角是 ORB-SLAM3 地图与关键帧，右下角是当前相机帧与跟踪特征。图中处于去程，绿点是视觉跟踪特征，与上文的装甲板灯条端点不同。截图来自 v2.5.0 联调现场，[调试中心分支](https://github.com/MalzaharGeng/RM27-Combat-UAV/tree/debug-station)提供 v2.6.0 的安装和操作说明。
+
 v2.5.0 以 a09/b04 为基础，主 VIO 和辅助双目各设 2 个 OpenCV 线程。辅助双目在 PX4 确认位置接管后从约 30 Hz 降至 5 Hz，主 VIO 全程不限频。
 
 - **视觉处理：** 主 VIO、辅助双目与前视 Tag 共享灰度图，复用图像缓冲区。
 - **惯性定位：** 修正偏置先验的雅可比符号，按本版 Gazebo 模型设置 9.80 m/s² 重力和 VIBA2 初始化偏置软先验。
 - **精降检查：** 末段同时检查慢速气压估计和快速变化，保留 100 mm 高度与 25 mm 水平条件。
 
-按[构建与运行手册](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md)准备冻结输入，用 `--release-v2-5-0` 安装。启动器先做匹配的无动力审计，通过后再运行有动力 SITL。性能对比使用无头模式；调试可开启 [Viewer](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#无头与有界面) 或[终端监视器](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#终端监视器)。
+按[构建与运行手册](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md)准备冻结输入，先用 `--release-v2-5-0` 构建基础运行目录，再按 [v2.6.0 手册](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/v260/README.md) 安装装甲板场景和识别模块。启动器先做匹配的无动力审计，通过后再运行有动力 SITL。性能对比使用无头模式；调试可开启 [Viewer](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#无头与有界面) 或[终端监视器](experiments/hpad_joint_20261123/relaunch_sitl_20261130/vio_light/README.md#终端监视器)。
 
 <details>
 <summary>历史负载对照：v2.2.0 至 v2.4.0</summary>
