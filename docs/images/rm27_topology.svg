@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="1200" height="650" role="img" aria-labelledby="title description">
+  <title id="title">RM27-CUAV 自主导航系统拓扑</title>
+  <desc id="description">前视双目和 IMU 输入 ORB-SLAM3，外部视觉位姿输入 PX4。前视双目、下视相机和测距数据用于任务控制。PX4 接收 Offboard 指令，返回飞行状态，驱动四个电机。Gazebo 模拟运动和传感器，真值仅供离线评估。</desc>
+  <defs>
+    <marker id="blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#71c7ff"/></marker>
+    <marker id="orange" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#ff9057"/></marker>
+    <style>
+      text {font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;text-anchor:middle;fill:#edf5ff;font-size:24px;font-weight:600}
+      .head {font-size:21px;fill:#92cfff;letter-spacing:2px;text-anchor:start}
+      .sub {font-size:20px;fill:#bfcee0;font-weight:400}
+      .edge {font-size:19px;fill:#98d6ff;font-weight:500}
+      .warm {fill:#ffab76}
+      .node {fill:#142940;stroke:#325273;stroke-width:1.6}
+      .flow,.ctrl {fill:none;stroke-width:2.6;stroke-linejoin:round;stroke:#71c7ff;marker-end:url(#blue)}
+      .ctrl {stroke:#ff9057;marker-end:url(#orange)}
+    </style>
+  </defs>
+  <rect width="1200" height="650" rx="22" fill="#0b1627"/>
+  <text class="head" x="40" y="52">01　传感器</text>
+  <text class="head" x="389" y="52">02　机载计算 · ROS 2</text>
+  <text class="head warm" x="905" y="52">03　飞控与动力</text>
+  <g class="node">
+    <rect x="40" y="83" width="244" height="88" rx="12"/>
+    <rect x="40" y="197" width="244" height="88" rx="12"/>
+    <rect x="40" y="311" width="244" height="88" rx="12"/>
+    <rect x="40" y="425" width="244" height="88" rx="12"/>
+    <rect x="389" y="83" width="304" height="130" rx="12"/>
+    <rect x="389" y="254" width="304" height="259" rx="12"/>
+    <rect x="905" y="83" width="255" height="290" rx="12" fill="#242935" stroke="#8d5941"/>
+    <rect x="905" y="431" width="255" height="82" rx="12" fill="#242935" stroke="#8d5941"/>
+  </g>
+  <text x="162" y="121">IMU</text>
+  <text x="162" y="151" class="sub">角速度 · 加速度</text>
+  <text x="162" y="235">前视双目</text>
+  <text x="162" y="265" class="sub">DECXIN</text>
+  <text x="162" y="349">下视相机</text>
+  <text x="162" y="379" class="sub">OV9281</text>
+  <text x="162" y="463">ToF 测距</text>
+  <text x="162" y="493" class="sub">离地距离</text>
+  <text x="541" y="141">ORB-SLAM3</text>
+  <text x="541" y="177" class="sub">视觉惯性定位与建图</text>
+  <text x="541" y="299">任务控制</text>
+  <path d="M416 320H666M930 173H1135" stroke="#415469" stroke-width="1.5"/>
+  <text x="541" y="360" class="sub">装甲板定位 · 板前悬停</text>
+  <text x="541" y="403" class="sub">AprilTag 进近与对中</text>
+  <text x="541" y="446" class="sub">复飞与下降高度修正</text>
+  <text x="541" y="489" class="sub">航线跟踪 · 阶段切换</text>
+  <text x="1032" y="140" class="warm">PX4</text>
+  <text x="1032" y="217" class="sub">EKF2 状态估计</text>
+  <text x="1032" y="270" class="sub">位置与姿态控制</text>
+  <text x="1032" y="323" class="sub">接地检测与停桨</text>
+  <text x="1032" y="481">电调 · 四旋翼电机</text>
+  <path class="flow" d="M284 127H386"/>
+  <path class="flow" d="M284 241H335V180H386"/>
+  <path class="flow" d="M335 241V294H386"/>
+  <circle cx="335" cy="241" r="5" fill="#71c7ff"/>
+  <path class="flow" d="M284 355H386"/>
+  <path class="flow" d="M284 469H386"/>
+  <path class="flow" d="M693 149H902"/>
+  <text x="799" y="132" class="edge">外部视觉位姿</text>
+  <path class="flow" d="M905 271H696"/>
+  <text x="799" y="254" class="edge">飞行状态</text>
+  <path class="ctrl" d="M693 349H902"/>
+  <text x="799" y="332" class="edge warm">Offboard 指令</text>
+  <path class="ctrl" d="M1032 373V428"/>
+  <rect x="40" y="560" width="1120" height="66" rx="12" fill="#102339" stroke="#30506f"/>
+  <path class="ctrl" d="M1032 513V557"/>
+  <path d="M85 560V537H19V127" fill="none" stroke="#71c7ff" stroke-width="2.6" stroke-linejoin="round"/>
+  <path class="flow" d="M19 127H38"/>
+  <path class="flow" d="M19 241H38"/>
+  <path class="flow" d="M19 355H38"/>
+  <path class="flow" d="M19 469H38"/>
+  <g fill="#71c7ff">
+    <circle cx="19" cy="241" r="3.5"/>
+    <circle cx="19" cy="355" r="3.5"/>
+    <circle cx="19" cy="469" r="3.5"/>
+  </g>
+  <text x="600" y="601" class="sub">Gazebo 仿真闭环　·　赛场与机体动力学　·　传感器模拟　·　真值仅用于评估</text>
+</svg>
