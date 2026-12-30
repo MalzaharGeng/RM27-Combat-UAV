@@ -3,7 +3,6 @@ from telemetry import *
 import revision as rev,catalog
 import dataclasses
 MODES=('check','full','all','tag','tof','turn','guard','change')
-LOGS=['console.log','timeline.jsonl','controller.log','vio.log','feedback.jsonl','stereo.log','tag_localizer.csv','tof_observations.csv','px4.log','gazebo.log','bridge.log','vio_guard.log','continuous_audit.json','flight_audit.json','changes.diff','parameters.json','board_camera.log','board_camera_observations.jsonl','nested_observations.jsonl']
 def item(x):
  t=dataclasses.asdict(x);t['path']=str(x.path);t['file']=x.path.name
  if x.key:t['options']=rev.FIELDS[x.key].values
@@ -12,6 +11,10 @@ def presets():
  return [load(p) for p in sorted((D/'profiles').glob('v*.json'),reverse=True)]
 def rpc(a):
  op=a['op'];d=rundir(a['id']) if a.get('id') else current()
+ if op=='review_status':return dict(busy=busy(),meta=load(d/'meta.json',{}) if d else {})
+ if op in ('diagnose','compare','log','export','curves'):
+  import review
+  return review.handle(d,op,a.get('stage','auto'),a)
  if op=='armor_sample':return load(D/'armor_example.json')
  if op=='projection':
   if not d:return None
@@ -64,22 +67,12 @@ def rpc(a):
   val=a['values']
   if val.keys()!=rev.FIELDS.keys() or any(type(n)!=int or n not in rev.FIELDS[k].values for k,n in val.items()):raise ValueError('参数不兼容')
   save(D/'profiles'/(rev.stamp()+'.json'),dict(name=name,values=val));return presets()
- if op in ('log','folder','export'):
+ if op=='folder':
   if not d or not d.is_dir():raise ValueError('还没有运行记录')
   st=a.get('stage','auto')
   if st=='auto':st='live' if evidence(d,'live').exists() else 'dry'
   p=evidence(d,st)
-  if op=='folder':return str(p if p.is_dir() and not a.get('root') else d)
-  if op=='log':
-   fn=a['file']
-   if fn not in LOGS:raise ValueError('不可读取')
-   text=tail((d if fn in ('console.log','changes.diff','parameters.json','board_camera.log','board_camera_observations.jsonl','nested_observations.jsonl') else p)/fn,65000)
-   return re.sub(r'\x1b\[[0-9;]*m','',text)
-  report=status(d,st);report.pop('truth',None)
-  report['logs']={fn:tail((d if fn=='console.log' else p)/fn,3500) for fn in ('console.log','controller.log','vio.log','px4.log','gazebo.log')}
-  report['params']=load(d/'parameters.json')
-  report['audit']=load(p/('continuous_audit.json' if st=='live' else 'flight_audit.json'))
-  save(d/('diagnosis_'+st+'.json'),report);return str(d)
+  return str(p if p.is_dir() and not a.get('root') else d)
  raise ValueError('未知操作')
 if not busy():
  with LOCK.open('a') as f:

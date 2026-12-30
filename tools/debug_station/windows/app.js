@@ -24,6 +24,7 @@ function go(k){
  if(k==='home'){draw(last);poll()}
  if(k==='armor')refreshArmor();if(k==='history')historyPage()
  if(k==='logs')logsPage()
+ else reviewLeave()
  if(k==='tune'&&(!params||!Object.keys(draft).length))loadParams()
 }
 function fmt(n,d=1){return Number.isFinite(n)?n.toFixed(d):'—'}
@@ -99,37 +100,31 @@ function render(s){
 async function poll(){
  if(loading)return;loading=true
  try{
+  if(page==='logs'){
+   let state=await api('review_status')
+   running=state.busy;online=true;$('offline').hidden=true
+   $('connected').textContent='WSL 已连接';$('connected').className='ok'
+   reviewBusy(state)
+   return
+  }
   let s=await api('status',archive?{id:archive}:{});if(archive&&s.busy){archive='';s=await api('status')}running=s.busy;online=true;$('offline').hidden=true
   $('connected').textContent='WSL 已连接';$('connected').className='ok'
   $('cpu').textContent='CPU  '+fmt(s.cpu,0)+'%';$('mem').textContent='内存  '+fmt(s.mem,0)+'%';$('space').textContent='剩余 '+fmt(s.space,0)+' GB'
   let key=s.meta?.id+s.meta?.status
   if(prevJob&&prevJob!==key){if(page==='history')historyPage();if(page==='logs'&&!selected)logsPage();if(page==='tune'&&!running&&!Object.keys(draft).length)loadParams()}
   prevJob=key;last=s;render(s)
-  if(page==='logs'&&$('follow').checked)readLog()
  }catch(e){online=false;$('connected').textContent='连接中断';$('connected').className='';$('offline').hidden=false;$('offline').textContent='数据已暂停 · '+e.message}
  finally{loading=false;syncButtons()}
 }
 for(let [k,note] of Object.entries({all:'连续任务回归与场景断言',tag:'前视、嵌套标签与下降时序',tof:'测距投影、时效与高度辅助',guard:'位置跳变、参考系与恢复',turn:'回中、制动与恢复窗口'})){
  let card=el('div','','box'),b=btn('运行测试',()=>start(k));b.dataset.start=k;card.append(el('h2',modes[k]),el('p',note),b);$('cases').append(card)
 }
-for(let name of fileList)$('logfile').add(new Option(name,name))
-async function logsPage(){let records=await api('history');$('logRun').replaceChildren(...records.map(x=>new Option(when(x.start)+'  '+modes[x.mode],x.id)));if(selected)$('logRun').value=selected;readLog()}
-async function readLog(){
- let id=$('logRun').value,seq=++logSeq
- if(!id){$('logtext').textContent='还没有运行记录';return}
- let txt=await api('log',{id,stage:$('logStage').value,file:$('logfile').value});if(seq!==logSeq)return
- logData=txt;paintLog()
-}
-function paintLog(){let filter=$('filter').value.toLowerCase(),o=$('logtext');o.textContent=logData.split('\n').filter(x=>x.toLowerCase().includes(filter)).join('\n')||'本次运行暂无对应日志或匹配行。';if($('follow').checked)o.scrollTop=o.scrollHeight;$('logfoot').textContent='显示文件尾部，完整内容请打开本轮文件夹。'}
-$('filter').oninput=paintLog
-for(let id of ['logRun','logfile','logStage'])$(id).onchange=()=>{selected=$('logRun').value;readLog()}
-for(let id of ['folder','export'])$(id).onclick=async()=>{if(!$('logRun').value)return;await api(id,{id:$('logRun').value,stage:$('logStage').value,root:id==='folder'&&['console.log','parameters.json','changes.diff'].includes($('logfile').value)});if(id==='export')toast('诊断报告已导出至运行目录')}
 async function historyPage(){
  let a=await api('history');$('records').replaceChildren()
  for(let m of a){
  let r=el('tr'),title=el('td',when(m.start));title.append(el('small',m.id));r.append(title)
  for(let v of [modes[m.mode]+(m.mode==='full'?' · '+(m.down_fov||90)+'°':''),m.status,m.dry||'—',m.live||'—',pad(m.pad)])r.append(el('td',v,v==='失败'?'warn':v==='通过'?'ok':''))
- let td=el('td');td.append(btn('详情',async()=>{let s=await api('status',{id:m.id});modal(modes[m.mode]+' · '+m.status,[el('p',m.id),el('pre',JSON.stringify({...m,stages:s.stages},null,2))],[btn('运行文件',()=>api('folder',{id:m.id,root:true})),btn('查看日志',()=>{$('modal').close();selected=m.id;$('logfile').value='console.log';$('logStage').value='auto';go('logs')})])}));if(m.mode==='full')td.append(btn('重投影',()=>{if(running)return toast('本轮运行中，请结束后查看历史');archive=m.id;sampleOn=false;lastOnly=true;go('armor');poll()}),btn('轨迹',()=>{if(running)return toast('本轮运行中，请结束后查看历史轨迹');archive=m.id;go('home')}));r.append(td);$('records').append(r)
+ let td=el('td');td.append(btn('诊断',()=>{selected=m.id;go('logs')}),btn('详情',async()=>{let s=await api('status',{id:m.id});modal(modes[m.mode]+' · '+m.status,[el('p',m.id),el('pre',JSON.stringify({...m,stages:s.stages},null,2))],[btn('运行文件',()=>api('folder',{id:m.id,root:true})),btn('查看日志',()=>{$('modal').close();selected=m.id;$('logfile').value='console.log';$('logStage').value='auto';go('logs')})])}));if(m.mode==='full')td.append(btn('重投影',()=>{if(running)return toast('本轮运行中，请结束后查看历史');archive=m.id;sampleOn=false;lastOnly=true;go('armor');poll()}),btn('轨迹',()=>{if(running)return toast('本轮运行中，请结束后查看历史轨迹');archive=m.id;go('home')}));r.append(td);$('records').append(r)
  }}
 $('refreshHistory').onclick=historyPage
 
@@ -186,7 +181,7 @@ $('armTune').onclick=async()=>{
  $('group').value='全部分组';go('tune');paintParams()
 }
 $('armLogs').onclick=async()=>{
- selected=last.meta?.id;go('logs');$('logfile').value='board_camera_observations.jsonl';await readLog()
+ selected=last.meta?.id;await openArmorLog()
 }
 $('sample').onclick=()=>{sampleOn=!sampleOn;lastOnly=false;armKey='';refreshArmor()}
 $('lastFix').onclick=()=>{sampleOn=false;lastOnly=!lastOnly;armKey='';refreshArmor()}
@@ -340,4 +335,4 @@ async function init(){
  if(page!=='home')await poll()
  if(shortcut){while(loading)await new Promise(r=>setTimeout(r,100));if(online&&!running)await start(v)}
 }
-init()
+window.addEventListener('DOMContentLoaded',init)

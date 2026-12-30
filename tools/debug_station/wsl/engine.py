@@ -109,12 +109,32 @@ def run(d):
   finally:
    audit=load(evidence(d,'live')/'continuous_audit.json',{})
    state(dry=load(evidence(d,'dry')/'flight_audit.json',{}).get('verdict'),live=audit.get('verdict'),failure=audit.get('first_failure'),pad=audit.get('pad_error_m'))
+  # Only after flight processes exit, before releasing the station lock.
+  # Analysis errors must not alter the flight verdict.
+  if mode in ('full','check'):
+   for stage in ('dry','live'):
+    if stage=='live' and not evidence(d,stage).is_dir():continue
+    try:
+     import review
+     review.cached(d,stage)
+    except Exception:
+     (d/('review_error_'+stage+'.log')).write_text(traceback.format_exc())
+
+def airframe_name():
+ # Only label a custom model when the selected runtime has its manifest.
+ if (SIM/'harrier_v2.sha256').is_file():
+  path=SIM.parents[2]/'rm27_sim/models/drone_harrier/hardware.json'
+  data=load(path,{})
+  if isinstance(data,dict) and data.get('revision')=='Harrier-v2' and data.get('mass_kg')==.19:
+   return 'Harrier V2 / 190 g'
+ return 'Drone-Harrier'
+
 def create(mode,viewer=False,**kw):
  import datetime
  if busy():raise ValueError('当前有任务正在运行')
  d=RUNS/datetime.datetime.now().strftime('studio_%Y%m%d_%H%M%S_%f')
  d.mkdir()
- save(d/'meta.json',dict(id=d.name,mode=mode,viewer=viewer,status='启动中',start=time.time(),**kw))
+ save(d/'meta.json',dict(id=d.name,studio='1.5.0',release='v2.6.0',airframe=airframe_name(),mode=mode,viewer=viewer,status='启动中',start=time.time(),**kw))
  return d
 if __name__=='__main__':
  run(rundir(sys.argv[1]))

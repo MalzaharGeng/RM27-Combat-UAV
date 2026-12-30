@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RM27 · WSL 仿真调试中心</title><link rel="stylesheet" href="style.css"><link rel="icon" href="data:,"></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RM27 · Flight Lab v1.5.0 · 无人机仿真调试中心</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="review.css"><link rel="icon" href="data:,"></head>
 <body><aside><header><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#ad4742"/><path d="M24 8 41 39 24 30 7 39Z" fill="#fff"/><path d="M24 17V30L34 34Z" fill="#e0a19b"/></svg><div><b>RM27</b><small>FLIGHT LAB</small></div></header>
-<nav id="nav"></nav><div class="asidebottom"><button id="guide">操作指南 ↗</button><div class="line"></div><div id="connected">正在连接 WSL</div><small>Ubuntu 26.04　·　v2.6.0</small></div></aside>
+<nav id="nav"></nav><div class="asidebottom"><button id="guide">操作指南 ↗</button><div class="line"></div><div id="connected">正在连接 WSL</div><button id="labVersion" title="调试中心版本记录">Flight Lab v1.5.0　↗</button><small>SITL v2.6.0 · Ubuntu 26.04</small></div></aside>
 <main><div class="title"><div><small id="eyebrow">SIMULATION　 /　 01</small><h1 id="heading">仿真控制台</h1></div><div class="sys"><span id="cpu"></span><span id="mem"></span><span id="space"></span><button class="stop" id="stop" disabled>■　停止本轮</button></div></div>
 <div id="offline" hidden></div>
 <section id="home">
@@ -32,6 +32,32 @@
 <section id="tune" hidden><div class="row toolbar"><input type="search" id="search" placeholder="搜索参数、模块、文件名"><select id="group"></select><label><input type="checkbox" id="editable">只看可调</label><button id="reload">刷新</button><button id="profiles">方案库</button><button id="versions">版本回滚</button></div>
 <div class="box"><div class="row"><h2 id="count">参数目录</h2><span>仿真副本 · 变更前自动备份</span></div><div class="tablewrap"><table><thead><tr><th>参数 / 分组</th><th>初始值</th><th>当前值</th><th>目标值</th><th>单位</th><th>源码</th></tr></thead><tbody id="params"></tbody></table></div><p id="hint"></p><div class="row"><strong id="dirty"></strong><div class="buttons"><button id="reset">恢复初始参数</button><button id="save">保存方案</button><button id="apply" class="primary">预览修改</button></div></div></div></section>
 <section id="tests" hidden><div class="cards" id="cases"></div><article class="box"><div class="row"><h2>最近运行</h2><button id="testlog">打开日志</button></div><pre id="testresult"></pre></article></section>
-<section id="logs" hidden><div class="row toolbar"><select id="logRun"></select><select id="logStage"><option value="auto">自动选阶段</option><option value="dry">无动力</option><option value="live">完整任务</option></select><select id="logfile"></select><button id="folder">文件夹 ↗</button></div><article class="box"><div class="row"><input id="filter" type="search" placeholder="筛选行，如 BA2、warning"><label><input id="follow" type="checkbox" checked> 实时跟随</label><button id="export">导出诊断报告</button></div><pre id="logtext"></pre><small id="logfoot"></small></article></section>
+<section id="logs" hidden>
+  <div class="row toolbar reviewTools">
+    <select id="logRun" aria-label="选择运行记录"></select>
+    <select id="logStage" aria-label="选择任务阶段"><option value="auto">自动选阶段</option><option value="dry">无动力预检</option><option value="live">完整任务</option></select>
+    <div class="buttons"><button id="folder">日志目录 ↗</button><button class="primary" id="export">导出诊断报告</button></div>
+  </div>
+  <div id="reviewNotice" class="box" hidden></div>
+  <div id="reviewBody" hidden>
+    <div class="row reviewNav"><div id="reviewTabs" role="group" aria-label="诊断视图"></div><small id="reviewMeta"></small></div>
+    <div id="reviewSummary"></div>
+    <div id="reviewPlots" hidden>
+      <article class="box">
+        <div class="row plotTitle"><h2>同步曲线</h2><div class="buttons">
+          <select id="chartSelect" aria-label="曲线组"></select>
+          <button id="faultWindow">故障附近</button><button id="wholeWindow">全程</button></div></div>
+        <div id="plotArea"></div>
+        <div class="row footnote"><small>滚轮缩放 · 拖动平移 · 单击锁定时刻 · 双击还原</small><button id="pointLog">查看此刻日志 →</button></div>
+      </article>
+      <article id="plotTimeline" class="box"></article>
+    </div>
+    <div id="reviewCompare" hidden></div>
+    <article id="reviewRaw" class="box" hidden>
+      <div class="row rawTools"><select id="logfile" aria-label="日志文件"></select><input type="search" id="filter" placeholder="筛选已显示行，如 BA2、warning"><button id="clearTime">查看末尾</button></div>
+      <pre id="logtext"></pre><small id="logfoot"></small>
+    </article>
+  </div>
+</section>
 <section id="history" hidden><div class="box"><div class="row"><h2>本机运行记录</h2><button id="refreshHistory">刷新</button></div><div class="tablewrap"><table><thead><tr><th>时间 / 运行号</th><th>类型</th><th>结果</th><th>无动力</th><th>完整任务</th><th>落点误差</th><th>操作</th></tr></thead><tbody id="records"></tbody></table></div></div></section>
-</main><dialog id="modal"><div class="row"><h2 id="mtitle"></h2><button id="close">关闭</button></div><div id="mbody"></div><div class="row" id="mfoot"></div></dialog><div id="toast" hidden></div><script src="app.js"></script></body></html>
+</main><dialog id="modal"><div class="row"><h2 id="mtitle"></h2><button id="close">关闭</button></div><div id="mbody"></div><div class="row" id="mfoot"></div></dialog><div id="toast" hidden></div><script src="app.js"></script><script src="review.js"></script></body></html>

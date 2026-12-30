@@ -34,7 +34,7 @@ def studio_windows():
   if not u.IsWindowVisible(h):return True
   title=ctypes.create_unicode_buffer(256);cls=ctypes.create_unicode_buffer(80)
   u.GetWindowTextW(h,title,256);u.GetClassNameW(h,cls,80)
-  if title.value=='RM27 · WSL 仿真调试中心' and cls.value=='Chrome_WidgetWin_1':found.append(h)
+  if title.value=='RM27 · Flight Lab v1.5.0 · 无人机仿真调试中心' and cls.value=='Chrome_WidgetWin_1':found.append(h)
   return True
  u.EnumWindows(enum,0)
  return found
@@ -93,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
   p=self.path.split('?')[0].split('/')[-1]
   if p=='ping':return self.reply(b'RM27','text/plain')
   if p=='':p='index.html'
-  mime={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript'}.get(p)
+  mime={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','review.js':'text/javascript','review.css':'text/css'}.get(p)
   if not mime:return self.send_error(404)
   self.reply((D/p).read_bytes(),mime+'; charset=utf-8')
  def do_POST(self):
